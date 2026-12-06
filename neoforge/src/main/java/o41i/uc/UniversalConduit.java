@@ -10,5 +10,6 @@ import o41i.uc.platform.Services;
 public class UniversalConduit {
     public UniversalConduit(IEventBus eventBus) {
         CommonClass.init();
+        eventBus.register(Services.PLATFORM);
     }
 }

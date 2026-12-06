@@ -50,10 +50,10 @@ public class CommonClass {
             initConduitRoutes();
             initSpeedUpgrade();
             initFilters();
-
             initBlocks();
         }
     }
+
 
     //region Registry
 
@@ -105,16 +105,14 @@ public class CommonClass {
     }
 
     private static void initBlocks(){
-        API.BLOCKS.CONDUIT = Services.PLATFORM.register(Registries.BLOCK,
-                ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "multiblock_conduit"),
+        var conduitID = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "multiblock_conduit");
+
+        API.BLOCKS.CONDUIT = Services.PLATFORM.register(Registries.BLOCK, conduitID,
                 () -> new MultipartConduitBlock(BlockBehaviour.Properties.of().strength(0.8f)));
-
-        API.ITEMS.CONDUIT = Services.PLATFORM.register(Registries.ITEM, API.BLOCKS.CONDUIT.key().location(),
+        API.ITEMS.CONDUIT = Services.PLATFORM.register(Registries.ITEM, conduitID,
                 () -> new MultipartConduitItem(API.BLOCKS.CONDUIT.value(), new Item.Properties()));
-
-        API.BLOCK_ENTITIES.CONDUIT = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE,
-                API.BLOCKS.CONDUIT.key().location(),
-                BlockEntityType.Builder.of(MultipartConduitBlockEntity::new, API.BLOCKS.CONDUIT.value())
+        API.BLOCK_ENTITIES.CONDUIT = Services.PLATFORM.register(Registries.BLOCK_ENTITY_TYPE, conduitID,
+                () -> BlockEntityType.Builder.of(MultipartConduitBlockEntity::new, API.BLOCKS.CONDUIT.value())
                         .build(null));
     }
 
@@ -122,20 +120,20 @@ public class CommonClass {
 
     //region Helper methods
 
-    private static Holder.Reference<IConduitType> create(String name, int color) {
+    private static Holder<IConduitType> create(String name, int color) {
         return Services.PLATFORM.register(API.REGISTRIES.CONDUIT_TYPES_REGISTRY_KEY,
                 ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, name),
                 () -> (IConduitType) () -> color);
     }
 
-    private static Holder.Reference<IRoute<?>> create(String name, Supplier<IRoute<?>> routeSupplier) {
+    private static Holder<IRoute<?>> create(String name, Supplier<IRoute<?>> routeSupplier) {
         return Services.PLATFORM.register(
                 API.REGISTRIES.ROUTE_REGISTRY_KEY,
                 ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, name),
                 routeSupplier);
     }
 
-    private static Holder.Reference<ISpeedUpgrade> create(String name, float delayMultiplayer, float transferMultiplier) {
+    private static Holder<ISpeedUpgrade> create(String name, float delayMultiplayer, float transferMultiplier) {
         var item = new ISpeedUpgrade() {
             @Override
             public float getTicksDelayMultiplier(ITransferContext<?> ctx) {
@@ -154,7 +152,7 @@ public class CommonClass {
                 () -> item);
     }
 
-    private static Holder.Reference<IFilter> createFilter(String name, Supplier<IFilter> filterSupplier) {
+    private static Holder<IFilter> createFilter(String name, Supplier<IFilter> filterSupplier) {
         return Services.PLATFORM.register(
                 API.REGISTRIES.FILTER_REGISTRY_KEY,
                 ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, name),

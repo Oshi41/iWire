@@ -8,8 +8,6 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import o41i.uc.api.API;
 import o41i.uc.impl.block.MultipartConduitBlockEntity;
 import o41i.uc.platform.Services;
@@ -21,7 +19,6 @@ import java.util.List;
  * Renders each registered type as independently colored core and six possible
  * pipe arms. Global registry slots keep adjacent blocks' pipe ends aligned.
  */
-@OnlyIn(Dist.CLIENT)
 public class MultipartConduitRenderer implements BlockEntityRenderer<MultipartConduitBlockEntity> {
     private static final RenderType PIPES = RenderType.entityCutoutNoCull(
             ResourceLocation.withDefaultNamespace("textures/block/white_concrete.png"));
@@ -32,7 +29,7 @@ public class MultipartConduitRenderer implements BlockEntityRenderer<MultipartCo
     @Override
     public void render(MultipartConduitBlockEntity be, float partialTick, PoseStack stack,
                        MultiBufferSource buffers, int light, int overlay) {
-        List<ResourceLocation> ids = new ArrayList<>(Services.PLATFORM.createRegistry(API.REGISTRIES.CONDUIT_TYPES_REGISTRY_KEY).keySet());
+        List<ResourceLocation> ids = new ArrayList<>(Services.PLATFORM.getRegistry(API.REGISTRIES.CONDUIT_TYPES_REGISTRY_KEY).keySet());
         // Missing optional mods must not erase saved conduit parts.
         for (ResourceLocation id : be.parts().types()) if (!ids.contains(id)) ids.add(id);
         ids.sort(ResourceLocation::compareTo);
@@ -49,7 +46,7 @@ public class MultipartConduitRenderer implements BlockEntityRenderer<MultipartCo
             float cx = .2f + .6f * ((i % grid) + .5f) / grid;
             float cy = .5f;
             float cz = .2f + .6f * ((i / grid) + .5f) / grid;
-            int color = be.parts().color(id, Services.PLATFORM.createRegistry(API.REGISTRIES.CONDUIT_TYPES_REGISTRY_KEY));
+            int color = be.parts().color(id, Services.PLATFORM.getRegistry(API.REGISTRIES.CONDUIT_TYPES_REGISTRY_KEY));
             cuboid(vertices, pose, cx - radius, cy - radius, cz - radius,
                     cx + radius, cy + radius, cz + radius, color, light, overlay);
             for (Direction side : Direction.values()) {

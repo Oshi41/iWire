@@ -16,7 +16,7 @@ public class MultipartConduitBlockEntity extends BlockEntity {
     private final ConduitParts parts = new ConduitParts();
 
     public MultipartConduitBlockEntity(BlockPos pos, BlockState state) {
-        super(API.BLOCK_ENTITIES.CONDUIT, pos, state);
+        super(API.BLOCK_ENTITIES.CONDUIT.value(), pos, state);
     }
 
     public ConduitParts parts() {
@@ -35,7 +35,7 @@ public class MultipartConduitBlockEntity extends BlockEntity {
     }
 
     public boolean add(ResourceLocation id) {
-        if (parts.add(id, Services.PLATFORM.createRegistry(API.REGISTRIES.CONDUIT_TYPES_REGISTRY_KEY))) {
+        if (parts.add(id, Services.PLATFORM.getRegistry(API.REGISTRIES.CONDUIT_TYPES_REGISTRY_KEY))) {
             refreshConnections();
             changed();
             return true;

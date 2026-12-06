@@ -5,52 +5,60 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
-import o41i.uc.Constants;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Supplier;
 
 public abstract class IPlatformHelper {
-    protected final Map<ResourceKey<? extends Registry<?>>, Registry<?>> registries = new HashMap<>();
+    private final Map<ResourceKey<?>, Registry<?>> ownRegistries = new HashMap<>();
 
-    protected abstract <T> Registry<T> createRegistryInner(ResourceKey<Registry<T>> id);
+    //region Public Abstract
+    public abstract String platform();
 
-    protected <T> Registry<T> find(ResourceKey<Registry<T>> id) {
-        return (Registry<T>) this.registries.get(id);
+    public abstract boolean isModLoaded(String modID);
+
+    public abstract boolean isDevEnvironment();
+
+    //endregion
+
+    //region protected abstract
+
+    protected abstract <T> Registry<T> createRegistry(ResourceKey<Registry<T>> id);
+
+    protected abstract <T, V extends T> Holder<T> registerVanilla(
+            ResourceKey<Registry<T>> registry,
+            ResourceLocation id,
+            Supplier<V> factory);
+
+    //endregion
+
+    public <T> Registry<T> getRegistry(ResourceKey<Registry<T>> id) {
+        if (this.ownRegistries.containsKey(id)) {
+            return (Registry<T>) this.ownRegistries.get(id);
+        }
+
+        var result = this.createRegistry(id);
+        ownRegistries.put(id, result);
+        return result;
     }
 
-    public abstract String getPlatformName();
+    public <T> Holder<T> register(
+            ResourceKey<Registry<T>> registry,
+            ResourceLocation id,
+            Supplier<T> factory) {
 
-    public abstract boolean isModLoaded(String modId);
-
-    public abstract boolean isDevelopmentEnvironment();
-    public <T, V extends T> Holder.Reference<T> register(ResourceKey<Registry<T>> registry, ResourceLocation id, Supplier<V> factory) {
-        var reg = this.find(registry);
-        if (reg == null) {
-            var other =  BuiltInRegistries.REGISTRY.get(registry.registry());
-            if (other != null) {
-                reg = (Registry<T>) other;
-            }
+        var registration = (Registry<T>) this.ownRegistries.get(registry);
+        if (registration != null) {
+            return Registry.registerForHolder(registration, id, factory.get());
         }
 
-        if (reg == null) {
-            Constants.LOG.error("Failed to find registry {}", registry);
-            return null;
+        registration = (Registry<T>) BuiltInRegistries.REGISTRY.get(registry.location());
+        if (registration != null) {
+
+            return this.registerVanilla(registry, id, factory);
         }
 
-        return Registry.registerForHolder(reg, id, factory.get());
-    }
-
-    public <T> Registry<T> createRegistry(ResourceKey<Registry<T>> id) {
-        var existing = this.find(id);
-
-        if (existing == null) {
-            existing = this.createRegistryInner(id);
-            this.registries.put(id, existing);
-            Constants.LOG.info("Created registry {}", id);
-        }
-
-        return existing;
+        return null;
     }
 }

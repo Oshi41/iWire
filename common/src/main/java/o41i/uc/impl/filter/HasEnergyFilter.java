@@ -11,7 +11,7 @@ import o41i.uc.api.transfer.ITransferWrapper;
 
 public class HasEnergyFilter implements IFilter {
     @Override
-    public boolean canApplyTo(Holder.Reference<IConduitType> type) {
+    public boolean canApplyTo(Holder<IConduitType> type) {
         return type == API.CONDUIT_TYPES.AE2
                 || type == API.CONDUIT_TYPES.RS
                 || type == API.CONDUIT_TYPES.ITEMS;

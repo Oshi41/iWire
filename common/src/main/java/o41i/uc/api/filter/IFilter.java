@@ -7,7 +7,7 @@ import o41i.uc.api.transfer.ITransferContext;
 import o41i.uc.api.transfer.ITransferWrapper;
 
 public interface IFilter {
-    boolean canApplyTo(Holder.Reference<IConduitType> type);
+    boolean canApplyTo(Holder<IConduitType> type);
     boolean shouldExport(ITransferWrapper<?, BlockEntity> from, ITransferContext<?> context);
     boolean shouldImport(ITransferWrapper<?, BlockEntity> to, ITransferContext<?> context);
 }

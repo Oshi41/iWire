@@ -43,25 +43,25 @@ public class API {
         private static <T> ResourceKey<Registry<T>> create(String name) {
             ResourceKey<Registry<T>> key = ResourceKey.createRegistryKey(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, name));
             // call create registry
-            Services.PLATFORM.createRegistry(key);
+            Services.PLATFORM.getRegistry(key);
             return key;
         }
     }
 
     public static class ConduitTypes {
-        public Holder.Reference<IConduitType> ITEMS;
-        public Holder.Reference<IConduitType> FLUIDS;
-        public Holder.Reference<IConduitType> ENERGY;
-        public Holder.Reference<IConduitType> REDSTONE;
-        public Holder.Reference<IConduitType> MANA;
-        public Holder.Reference<IConduitType> ESSENCE;
-        public Holder.Reference<IConduitType> HEAT;
-        public Holder.Reference<IConduitType> CHEMICALS;
-        public Holder.Reference<IConduitType> AE2;
-        public Holder.Reference<IConduitType> RS;
+        public Holder<IConduitType> ITEMS;
+        public Holder<IConduitType> FLUIDS;
+        public Holder<IConduitType> ENERGY;
+        public Holder<IConduitType> REDSTONE;
+        public Holder<IConduitType> MANA;
+        public Holder<IConduitType> ESSENCE;
+        public Holder<IConduitType> HEAT;
+        public Holder<IConduitType> CHEMICALS;
+        public Holder<IConduitType> AE2;
+        public Holder<IConduitType> RS;
 
         public ResourceLocation firstMissing(ConduitParts parts) {
-            for (ResourceLocation id : Services.PLATFORM.createRegistry(API.REGISTRIES.CONDUIT_TYPES_REGISTRY_KEY).keySet()) {
+            for (ResourceLocation id : Services.PLATFORM.getRegistry(API.REGISTRIES.CONDUIT_TYPES_REGISTRY_KEY).keySet()) {
                 if (!parts.contains(id))
                     return id;
             }
@@ -74,49 +74,49 @@ public class API {
     }
 
     public static class Routes {
-        public Holder.Reference<IRoute<?>> ROUND_ROBIN;
-        public Holder.Reference<IRoute<?>> RANDOM;
-        public Holder.Reference<IRoute<?>> NEAREST;
+        public Holder<IRoute<?>> ROUND_ROBIN;
+        public Holder<IRoute<?>> RANDOM;
+        public Holder<IRoute<?>> NEAREST;
 
         private Routes() {
         }
     }
 
     public static class SpeedUpgrades {
-        public Holder.Reference<ISpeedUpgrade> SLOW_4;
-        public Holder.Reference<ISpeedUpgrade> SLOW_8;
-        public Holder.Reference<ISpeedUpgrade> SPEEDUP_4;
-        public Holder.Reference<ISpeedUpgrade> SPEEDUP_16;
-        public Holder.Reference<ISpeedUpgrade> SPEEDUP_64;
+        public Holder<ISpeedUpgrade> SLOW_4;
+        public Holder<ISpeedUpgrade> SLOW_8;
+        public Holder<ISpeedUpgrade> SPEEDUP_4;
+        public Holder<ISpeedUpgrade> SPEEDUP_16;
+        public Holder<ISpeedUpgrade> SPEEDUP_64;
 
         private SpeedUpgrades() {
         }
     }
 
     public static class Filters {
-        public Holder.Reference<IFilter> ENCHANTED_FILTER;
-        public Holder.Reference<IFilter> HAS_ENERGY_FILTER;
+        public Holder<IFilter> ENCHANTED_FILTER;
+        public Holder<IFilter> HAS_ENERGY_FILTER;
 
         private Filters() {
         }
     }
 
     public static class Blocks {
-        public Holder.Reference<Block> CONDUIT;
+        public Holder<Block> CONDUIT;
 
         private Blocks() {
         }
     }
 
     public static class Items {
-        public Holder.Reference<Item> CONDUIT;
+        public Holder<Item> CONDUIT;
 
         private Items() {
         }
     }
 
     public static class BlockEntities {
-        public BlockEntityType<MultipartConduitBlockEntity> CONDUIT;
+        public Holder<BlockEntityType<?>> CONDUIT;
 
         private BlockEntities() {
         }
