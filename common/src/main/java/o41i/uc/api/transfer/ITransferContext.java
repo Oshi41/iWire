@@ -1,6 +1,6 @@
 package o41i.uc.api.transfer;
 
-import o41i.uc.api.stack.IUniStack;
+import o41i.uc.api.capability.IUniStack;
 
 public interface ITransferContext<T> {
     ITransferWrapper<T, ?> from();

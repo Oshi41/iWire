@@ -2,7 +2,7 @@ package o41i.uc.api.route;
 
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import o41i.uc.api.stack.IUniStack;
+import o41i.uc.api.capability.IUniStack;
 import o41i.uc.api.transfer.ITransferResult;
 import o41i.uc.api.transfer.ITransferWrapper;
 
