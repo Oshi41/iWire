@@ -7,21 +7,19 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import o41i.uc.api.network.IConduitNetwork;
 
-import java.util.List;
 import java.util.logging.Level;
 
-public interface IConduit  {
-    Direction side = Direction.NORTH;
-    WorkMode mode = WorkMode.EXTRACT;
-    RedstoneMode redstone = RedstoneMode.IGNORED;
-    int priority = 0;
+public abstract class IConduit {
+    public abstract Level getLevel();
+    public abstract BlockPos pos();
+    public abstract ResourceLocation conduitType();
 
-    IConduitNetwork network();
-    Level getLevel();
-    BlockPos pos();
-    ResourceLocation conduitType();
+    public Direction side = Direction.NORTH;
+    public WorkMode mode = WorkMode.EXTRACT;
+    public RedstoneMode redstone = RedstoneMode.IGNORED;
+    public int priority = 0;
+    public IConduitNetwork network = null;
 
-    List<IConduit> getConnectedSides();
-
-    void tick(Level level, BlockPos blockPos, BlockState blockState, BlockEntity blockEntity);
+    public abstract boolean canConnect(Direction direction);
+    public abstract void tick(Level level, BlockPos blockPos, BlockState blockState, BlockEntity blockEntity);
 }
