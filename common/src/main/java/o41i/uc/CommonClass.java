@@ -6,9 +6,12 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.timers.FunctionCallback;
 import o41i.uc.api.API;
 import o41i.uc.api.conduit.IConduitType;
+import o41i.uc.api.filter.IFilter;
 import o41i.uc.api.route.IRoute;
 import o41i.uc.api.speed.ISpeedUpgrade;
 import o41i.uc.api.transfer.ITransferContext;
+import o41i.uc.impl.filter.EnchantedFilter;
+import o41i.uc.impl.filter.HasEnergyFilter;
 import o41i.uc.impl.routes.NearestRoute;
 import o41i.uc.impl.routes.RandomRoute;
 import o41i.uc.impl.routes.RoundRobinRoute;
@@ -38,8 +41,11 @@ public class CommonClass {
             initConduitTypes();
             initConduitRoutes();
             initSpeedUpgrade();
+            initFilters();
         }
     }
+
+    //region Registry
 
     private static void initConduitTypes() {
         API.CONDUIT_TYPES.ITEMS = create("items", 0x009B59);
@@ -83,6 +89,15 @@ public class CommonClass {
         API.SPEED_UPGRADES.SPEEDUP_64 = create("speedup_64", 1 / 64f, 64);
     }
 
+    private static void initFilters(){
+        API.FILTERS.ENCHANTED_FILTER = createFilter("enchanted", EnchantedFilter::new);
+        API.FILTERS.HAS_ENERGY_FILTER = createFilter("has_energy", HasEnergyFilter::new);
+    }
+
+    //#endregion
+
+    //region Helper methods
+
     private static Holder.Reference<IConduitType> create(String name, int color) {
         return Services.PLATFORM.register(API.REGISTRIES.CONDUIT_TYPES_REGISTRY_KEY,
                 ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, name),
@@ -114,4 +129,13 @@ public class CommonClass {
                 ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, name),
                 () -> item);
     }
+
+    private static Holder.Reference<IFilter> createFilter(String name, Supplier<IFilter> filterSupplier) {
+        return Services.PLATFORM.register(
+                API.REGISTRIES.FILTER_REGISTRY_KEY,
+                ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, name),
+                filterSupplier);
+    }
+
+    //endregion
 }

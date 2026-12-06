@@ -19,11 +19,12 @@ public class API {
     public static ConduitTypes CONDUIT_TYPES = new ConduitTypes();
     public static Routes ROUTES = new Routes();
     public static SpeedUpgrades SPEED_UPGRADES = new SpeedUpgrades();
+    public static Filters FILTERS = new Filters();
 
     public static class UcRegistries {
         public final ResourceKey<Registry<IConduitType>> CONDUIT_TYPES_REGISTRY_KEY = create("conduit_type");
         public final ResourceKey<Registry<IConduit<?>>> CONDUIT_REGISTRY_KEY = create("conduit");
-        public final ResourceKey<Registry<IFilter<?>>> FILTER_REGISTRY_KEY = create("filter");
+        public final ResourceKey<Registry<IFilter>> FILTER_REGISTRY_KEY = create("filter");
         public final ResourceKey<Registry<IRoute<?>>> ROUTE_REGISTRY_KEY = create("route");
         public final ResourceKey<Registry<ISpeedUpgrade>> SPEED_UPGRADE_REGISTRY_KEY = create("speed_upgrade");
 
@@ -71,6 +72,14 @@ public class API {
         public Holder.Reference<ISpeedUpgrade> SPEEDUP_64;
 
         private SpeedUpgrades() {
+        }
+    }
+
+    public static class Filters {
+        public Holder.Reference<IFilter> ENCHANTED_FILTER;
+        public Holder.Reference<IFilter> HAS_ENERGY_FILTER;
+
+        private Filters() {
         }
     }
 }
