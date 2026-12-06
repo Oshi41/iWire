@@ -10,12 +10,12 @@ import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.ai.goal.BreakDoorGoal;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import o41i.uc.api.API;
 import o41i.uc.api.conduit.ConduitWorkMode;
+import o41i.uc.api.conduit.IConduitType;
 import o41i.uc.api.conduit.RedstoneBehavior;
 import o41i.uc.api.filter.IFilter;
 import o41i.uc.api.location.ISidedLocation;
@@ -117,9 +117,23 @@ public class ConduitSettings implements IPersistent {
             return registry.get(parsed);
         }
     };
+    public final IField<IConduitType> conduitType = new Field<>("conduitType", API.CONDUIT_TYPES.ITEMS.value()) {
+        private final Registry<IConduitType> registry = Services.PLATFORM.getRegistry(API.REGISTRIES.CONDUIT_TYPES_REGISTRY_KEY);
+
+        @Override
+        protected Tag writeValue() {
+            return StringTag.valueOf(registry.getKey(this.getValue()).toString());
+        }
+
+        @Override
+        protected IConduitType from(Tag data) {
+            var id = ResourceLocation.parse(data.getAsString());
+            return registry.get(id);
+        }
+    };
 
     private Collection<IField<?>> getFields(){
-        return List.of(channel, redstone, workMode, priority, conduit, speedUpgrades, filters);
+        return List.of(channel, redstone, workMode, priority, conduit, speedUpgrades, filters, conduitType);
     }
 
     @Override
