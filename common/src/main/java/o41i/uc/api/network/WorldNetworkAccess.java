@@ -70,6 +70,7 @@ public final class WorldNetworkAccess implements ConduitNetworkManager.Access {
             return List.of();
         }
 
+        // todo implement
 //        return Services.PLATFORM.findConnections(
 //                network,
 //                conduit,

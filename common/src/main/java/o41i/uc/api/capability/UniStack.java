@@ -1,6 +1,6 @@
 package o41i.uc.api.capability;
 
-import it.unimi.dsi.fastutil.Function;
+import java.util.function.Function;
 
 public class UniStack<T> {
     public final T stack;

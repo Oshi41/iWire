@@ -13,7 +13,7 @@ import o41i.uc.platform.Services;
 import java.util.Arrays;
 
 public class BlockEntities {
-    public static final Holder<BlockEntityType<?>> CONDUIT = create("conduit", ConduitBlockEntity::new);
+    public static final Holder<BlockEntityType<?>> CONDUIT = create("conduit", ConduitBlockEntity::new, Blocks.CONDUIT);
 
     private static <T extends BlockEntity> Holder<BlockEntityType<?>> create(String name,
                                                                              BlockEntityType.BlockEntitySupplier<T> supplier,
