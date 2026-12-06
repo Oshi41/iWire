@@ -1,7 +1,7 @@
 package o41i.uc.api.conduit;
 
-public enum RedstoneBehavior {
-    IGNORE,
+public enum RedstoneMode {
+    IGNORED,
     NORMAL,
     INVERTED,
 }

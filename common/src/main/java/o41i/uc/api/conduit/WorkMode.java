@@ -1,7 +1,7 @@
 package o41i.uc.api.conduit;
 
-public enum ConduitWorkMode {
-    INSERT,
+public enum WorkMode {
     EXTRACT,
+    INSERT,
     NONE,
 }
