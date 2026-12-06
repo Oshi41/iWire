@@ -54,7 +54,6 @@ public class CommonClass {
         }
     }
 
-
     //region Registry
 
     private static void initConduitTypes() {

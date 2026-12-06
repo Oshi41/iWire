@@ -11,7 +11,7 @@ public class RandomRoute<T> implements IRoute<T> {
         var maxEndpoints = ctx.endpoints().size();
         if (maxEndpoints < 2) return ctx.endpoints().stream().findFirst().orElse(null);
 
-        var rand = ctx.exportingConduit().getLevel().random;
+        var rand = ctx.getLevel().random;
         return ctx.endpoints().get(rand.nextInt(maxEndpoints));
     }
 }
