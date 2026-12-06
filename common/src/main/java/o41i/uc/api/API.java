@@ -4,12 +4,18 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.ConduitBlock;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import o41i.uc.Constants;
 import o41i.uc.api.conduit.IConduit;
 import o41i.uc.api.conduit.IConduitType;
 import o41i.uc.api.filter.IFilter;
 import o41i.uc.api.route.IRoute;
 import o41i.uc.api.speed.ISpeedUpgrade;
+import o41i.uc.impl.block.MultipartConduitBlockEntity;
+import o41i.uc.impl.multipart.ConduitParts;
 import o41i.uc.platform.Services;
 
 import java.util.function.Supplier;
@@ -20,6 +26,9 @@ public class API {
     public static Routes ROUTES = new Routes();
     public static SpeedUpgrades SPEED_UPGRADES = new SpeedUpgrades();
     public static Filters FILTERS = new Filters();
+    public static Blocks BLOCKS = new Blocks();
+    public static Items ITEMS = new Items();
+    public static BlockEntities BLOCK_ENTITIES = new BlockEntities();
 
     public static class UcRegistries {
         public final ResourceKey<Registry<IConduitType>> CONDUIT_TYPES_REGISTRY_KEY = create("conduit_type");
@@ -51,6 +60,15 @@ public class API {
         public Holder.Reference<IConduitType> AE2;
         public Holder.Reference<IConduitType> RS;
 
+        public ResourceLocation firstMissing(ConduitParts parts) {
+            for (ResourceLocation id : Services.PLATFORM.createRegistry(API.REGISTRIES.CONDUIT_TYPES_REGISTRY_KEY).keySet()) {
+                if (!parts.contains(id))
+                    return id;
+            }
+
+            return null;
+        }
+
         private ConduitTypes() {
         }
     }
@@ -80,6 +98,27 @@ public class API {
         public Holder.Reference<IFilter> HAS_ENERGY_FILTER;
 
         private Filters() {
+        }
+    }
+
+    public static class Blocks {
+        public Holder.Reference<Block> CONDUIT;
+
+        private Blocks() {
+        }
+    }
+
+    public static class Items {
+        public Holder.Reference<Item> CONDUIT;
+
+        private Items() {
+        }
+    }
+
+    public static class BlockEntities {
+        public BlockEntityType<MultipartConduitBlockEntity> CONDUIT;
+
+        private BlockEntities() {
         }
     }
 }

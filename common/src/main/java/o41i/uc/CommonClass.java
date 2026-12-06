@@ -2,7 +2,12 @@ package o41i.uc;
 
 import com.mojang.datafixers.util.Function11;
 import net.minecraft.core.Holder;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.timers.FunctionCallback;
 import o41i.uc.api.API;
 import o41i.uc.api.conduit.IConduitType;
@@ -10,6 +15,9 @@ import o41i.uc.api.filter.IFilter;
 import o41i.uc.api.route.IRoute;
 import o41i.uc.api.speed.ISpeedUpgrade;
 import o41i.uc.api.transfer.ITransferContext;
+import o41i.uc.impl.block.MultipartConduitBlock;
+import o41i.uc.impl.block.MultipartConduitBlockEntity;
+import o41i.uc.impl.block.MultipartConduitItem;
 import o41i.uc.impl.filter.EnchantedFilter;
 import o41i.uc.impl.filter.HasEnergyFilter;
 import o41i.uc.impl.routes.NearestRoute;
@@ -42,6 +50,8 @@ public class CommonClass {
             initConduitRoutes();
             initSpeedUpgrade();
             initFilters();
+
+            initBlocks();
         }
     }
 
@@ -92,6 +102,20 @@ public class CommonClass {
     private static void initFilters(){
         API.FILTERS.ENCHANTED_FILTER = createFilter("enchanted", EnchantedFilter::new);
         API.FILTERS.HAS_ENERGY_FILTER = createFilter("has_energy", HasEnergyFilter::new);
+    }
+
+    private static void initBlocks(){
+        API.BLOCKS.CONDUIT = Services.PLATFORM.register(Registries.BLOCK,
+                ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "multiblock_conduit"),
+                () -> new MultipartConduitBlock(BlockBehaviour.Properties.of().strength(0.8f)));
+
+        API.ITEMS.CONDUIT = Services.PLATFORM.register(Registries.ITEM, API.BLOCKS.CONDUIT.key().location(),
+                () -> new MultipartConduitItem(API.BLOCKS.CONDUIT.value(), new Item.Properties()));
+
+        API.BLOCK_ENTITIES.CONDUIT = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE,
+                API.BLOCKS.CONDUIT.key().location(),
+                BlockEntityType.Builder.of(MultipartConduitBlockEntity::new, API.BLOCKS.CONDUIT.value())
+                        .build(null));
     }
 
     //#endregion
