@@ -5,9 +5,10 @@ import net.minecraft.core.Registry;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import o41i.uc.Constants;
-import o41i.uc.api.conduit.kind.FluidKindConduit;
-import o41i.uc.api.conduit.kind.IConduitKind;
-import o41i.uc.api.conduit.kind.ItemKindConduit;
+import o41i.uc.api.kind.EnergyKindConduit;
+import o41i.uc.api.kind.FluidKindConduit;
+import o41i.uc.api.kind.IConduitKind;
+import o41i.uc.api.kind.ItemKindConduit;
 import o41i.uc.platform.Services;
 
 public class ConduitKinds {
@@ -25,6 +26,6 @@ public class ConduitKinds {
 
     public static final Holder<IConduitKind<?>> ENERGY = Registry.registerForHolder(REGISTRY,
             ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "energy"),
-            new FluidKindConduit());
+            new EnergyKindConduit());
 
 }

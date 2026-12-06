@@ -4,7 +4,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.context.UseOnContext;
-import o41i.uc.api.conduit.kind.IConduitKind;
+import o41i.uc.api.kind.IConduitKind;
 import o41i.uc.api.registries.Blocks;
 import o41i.uc.api.registries.ConduitKinds;
 

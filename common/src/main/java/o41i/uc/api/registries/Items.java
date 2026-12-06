@@ -13,7 +13,7 @@ import java.util.function.Supplier;
 public class Items {
     public static final Holder<Item> ITEM_CONDUIT = create("item_conduit", () -> new ConduitItem(ConduitKinds.ITEMS.value()));
     public static final Holder<Item> FLUID_CONDUIT = create("fluid_conduit", () -> new ConduitItem(ConduitKinds.FLUID.value()));
-    public static final Holder<Item> ENERGY_CONDUIT = create("energy_conduit", () -> new ConduitItem(ConduitKinds.FLUID.value()));
+    public static final Holder<Item> ENERGY_CONDUIT = create("energy_conduit", () -> new ConduitItem(ConduitKinds.ENERGY.value()));
 
 
     private static Holder<Item> create(String name, Supplier<Item> create) {

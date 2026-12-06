@@ -1,4 +1,4 @@
-package o41i.uc.api.conduit.kind;
+package o41i.uc.api.kind;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;

@@ -15,12 +15,8 @@ public final class CreativeTabs {
             ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "main"),
             () -> CreativeModeTab.builder(CreativeModeTab.Row.TOP, 2)
                     .title(Component.translatable("itemGroup.universal_conduits.conduits"))
-                    .icon(() -> new ItemStack(Items.ITEM_CONDUIT.value()))
-                    .displayItems((parameters, output) -> {
-                        output.accept(Items.ITEM_CONDUIT.value());
-                        output.accept(Items.FLUID_CONDUIT.value());
-                        output.accept(Items.ENERGY_CONDUIT.value());
-                    }).build());
+                    .icon(() -> o41i.uc.api.registries.Items.ITEM_CONDUIT.value().getDefaultInstance())
+                    .build());
 
     public static void init() {
     }
