@@ -17,6 +17,9 @@
   "entrypoints": {
     "main": [
       "o41i.uc.UniversalConduit"
+    ],
+    "jade": [
+      "o41i.uc.integration.jade.ConduitJadePlugin"
     ]
   },
   "mixins": [
@@ -28,5 +31,8 @@
     "fabric-api": "*",
     "minecraft": "${minecraft_version}",
     "java": ">=${java_version}"
+  },
+  "suggests": {
+    "jade": "*"
   }
 }

@@ -28,7 +28,8 @@ public final class ConduitClusterRenderer implements BlockEntityRenderer<Conduit
                 builtinTexture = switch (id.getPath()) {
                     case "items" -> "block/item_conduit";
                     case "fluids" -> "block/fluid_conduit";
-                    case "energy" -> "block/energy_conduit";
+                    case "energy", "heat", "chemical", "essence", "mana", "ae2", "rs" ->
+                            "block/" + id.getPath() + "_conduit";
                     default -> null;
                 };
             }

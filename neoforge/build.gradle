@@ -38,3 +38,7 @@ neoForge {
 }
 
 sourceSets.main.resources { srcDir 'src/generated/resources' }
+
+dependencies {
+    compileOnly 'maven.modrinth:jade:15.1.6+neoforge'
+}
