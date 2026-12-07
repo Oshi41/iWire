@@ -72,8 +72,6 @@ public final class WorldNetworkAccess implements ConduitNetworkManager.Access {
         }
 
         ConnectionMode mode = conduit.connectionMode(conduitFace);
-        if (mode == ConnectionMode.NONE) return List.of();
-
         var kind = o41i.uc.api.Api.CONDUIT_TYPES_REGISTRY.get(conduit.conduitType());
         if (kind == null) return List.of();
         return createConnections(kind, conduit, target, targetFace, mode);

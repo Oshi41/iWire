@@ -152,9 +152,18 @@ public final class ConduitNetworkManager {
                 }
                 List<IConnection<?>> connections = new ArrayList<>();
                 for (Key key : component) {
+                    IConduit conduit = live.get(key);
                     for (Direction side : Direction.values()) {
                         BlockPos target = key.pos().relative(side);
-                        if (loaded(target)) connections.addAll(access.connections(network, live.get(key), target, side.getOpposite()));
+                        Collection<IConnection<?>> adjacent = loaded(target)
+                                ? access.connections(network, conduit, target, side.getOpposite())
+                                : List.of();
+                        if (conduit instanceof o41i.uc.api.conduit.ConduitPart part) {
+                            part.publishConnectionAvailability(side, !adjacent.isEmpty());
+                        } else {
+                            conduit.connectionAvailable(side, !adjacent.isEmpty());
+                        }
+                        connections.addAll(adjacent);
                     }
                 }
                 network.connections(connections);

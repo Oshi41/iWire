@@ -60,6 +60,17 @@ public class ConduitBlockEntity extends BlockEntity implements IConduitHost {
         }
     }
 
+    public void publishConnectionAvailability(ResourceLocation type, Direction direction, boolean available) {
+        IConduit conduit = conduits.get(type);
+        if (conduit == null || conduit.connectionAvailable(direction) == available) return;
+        conduit.connectionAvailable(direction, available);
+        setChanged();
+        if (level != null) {
+            BlockState state = getBlockState();
+            level.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
+        }
+    }
+
     @Override public Collection<IConduit> getConduits() {
         return List.copyOf(conduits.values());
     }
@@ -142,6 +153,7 @@ public class ConduitBlockEntity extends BlockEntity implements IConduitHost {
             var modes = new CompoundTag();
             for (Direction direction : Direction.values()) {
                 modes.putString(direction.getName(), conduit.connectionMode(direction).name());
+                modes.putBoolean(direction.getName() + "Available", conduit.connectionAvailable(direction));
             }
             entry.put("connectionModes", modes);
             parts.add(entry);
@@ -172,6 +184,7 @@ public class ConduitBlockEntity extends BlockEntity implements IConduitHost {
                         try {
                             part.connectionMode(direction, ConnectionMode.valueOf(modes.getString(direction.getName())));
                         } catch (IllegalArgumentException ignored) {}
+                        part.connectionAvailable(direction, modes.getBoolean(direction.getName() + "Available"));
                     }
                 } else if (entry.contains("mode", Tag.TAG_STRING)) {
                     ConnectionMode legacyMode = switch (entry.getString("mode")) {

@@ -25,6 +25,9 @@ public final class ConduitPart extends IConduit {
     @Override public void publishTransferRate() {
         host.publishTransferRate(type, transferRatePerSecond());
     }
+    public void publishConnectionAvailability(Direction direction, boolean available) {
+        host.publishConnectionAvailability(type, direction, available);
+    }
 
     @Override
     public void tick(Level level, BlockPos pos, BlockState state, BlockEntity entity) {

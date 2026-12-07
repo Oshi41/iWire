@@ -28,10 +28,11 @@ enum ConduitTypeProvider implements IBlockComponentProvider {
                     .findFirst().orElse(null);
             if (conduit == null) return;
             for (Direction direction : Direction.values()) {
+                if (!conduit.connectionAvailable(direction)) continue;
                 ConnectionMode mode = conduit.connectionMode(direction);
                 tooltip.add(Component.translatable(
                         "tooltip.universal_conduits.connection_mode",
-                        Component.translatable("direction.minecraft." + direction.getName()),
+                        Component.translatable("direction.universal_conduits." + direction.getName()),
                         Component.translatable("connection_mode.universal_conduits."
                                 + mode.name().toLowerCase(java.util.Locale.ROOT))
                 ));

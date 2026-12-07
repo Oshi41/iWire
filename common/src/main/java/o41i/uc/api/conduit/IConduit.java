@@ -22,6 +22,7 @@ public abstract class IConduit {
             ConnectionMode.IMPORT, ConnectionMode.IMPORT, ConnectionMode.IMPORT,
             ConnectionMode.IMPORT, ConnectionMode.IMPORT, ConnectionMode.IMPORT
     };
+    private final boolean[] connectionAvailable = new boolean[Direction.values().length];
     private long transferredThisTick;
     private long transferredOverWindow;
     private long transferRatePerSecond;
@@ -32,6 +33,14 @@ public abstract class IConduit {
 
     public void connectionMode(Direction direction, ConnectionMode mode) {
         connectionModes[direction.ordinal()] = mode;
+    }
+
+    public boolean connectionAvailable(Direction direction) {
+        return connectionAvailable[direction.ordinal()];
+    }
+
+    public void connectionAvailable(Direction direction, boolean available) {
+        connectionAvailable[direction.ordinal()] = available;
     }
 
     public long transferRatePerSecond() {

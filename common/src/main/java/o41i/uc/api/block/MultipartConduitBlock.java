@@ -96,7 +96,8 @@ public class MultipartConduitBlock extends BaseEntityBlock {
                 .findFirst().orElse(ConnectionMode.NONE);
         player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
                 "message.universal_conduits.connection_mode",
-                net.minecraft.network.chat.Component.translatable("direction.minecraft." + hit.getDirection().getName()),
+                net.minecraft.network.chat.Component.translatable(
+                        "direction.universal_conduits." + hit.getDirection().getName()),
                 net.minecraft.network.chat.Component.translatable(
                         "connection_mode.universal_conduits."
                                 + nextMode.name().toLowerCase(java.util.Locale.ROOT))
