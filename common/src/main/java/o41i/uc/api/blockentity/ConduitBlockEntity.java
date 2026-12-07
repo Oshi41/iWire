@@ -25,6 +25,7 @@ import java.util.Set;
 
 public class ConduitBlockEntity extends BlockEntity implements IConduitHost {
     private final Map<ResourceLocation, IConduit> conduits = new LinkedHashMap<>();
+    private final Map<ResourceLocation, Long> transferRates = new LinkedHashMap<>();
     private boolean initialNetworkScan = true;
 
     public ConduitBlockEntity(BlockPos pos, BlockState state) {
@@ -36,6 +37,28 @@ public class ConduitBlockEntity extends BlockEntity implements IConduitHost {
     }
 
     public boolean contains(ResourceLocation type) { return types().contains(type); }
+
+    public long transferRate(ResourceLocation type) {
+        return transferRates.getOrDefault(type, 0L);
+    }
+
+    public boolean cycleConnectionMode(ResourceLocation type, Direction direction) {
+        IConduit conduit = conduits.get(type);
+        if (conduit == null || !(level instanceof ServerLevel) || isRemoved()) return false;
+        conduit.connectionMode(direction, conduit.connectionMode(direction).next());
+        changed();
+        return true;
+    }
+
+    public void publishTransferRate(ResourceLocation type, long rate) {
+        if (transferRates.getOrDefault(type, 0L) == rate) return;
+        transferRates.put(type, rate);
+        setChanged();
+        if (level != null) {
+            BlockState state = getBlockState();
+            level.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
+        }
+    }
 
     @Override public Collection<IConduit> getConduits() {
         return List.copyOf(conduits.values());
@@ -114,18 +137,26 @@ public class ConduitBlockEntity extends BlockEntity implements IConduitHost {
             var entry = new CompoundTag();
             entry.putString("type", conduit.conduitType().toString());
             entry.putString("side", conduit.side.getName());
-            entry.putString("mode", conduit.mode.name());
             entry.putString("redstone", conduit.redstone.name());
             entry.putInt("priority", conduit.priority);
+            var modes = new CompoundTag();
+            for (Direction direction : Direction.values()) {
+                modes.putString(direction.getName(), conduit.connectionMode(direction).name());
+            }
+            entry.put("connectionModes", modes);
             parts.add(entry);
         }
         tag.put("parts", parts);
+        var rates = new CompoundTag();
+        transferRates.forEach((type, rate) -> rates.putLong(type.toString(), rate));
+        tag.put("transferRates", rates);
     }
 
     @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         for (var conduit : conduits.values()) conduit.network = null;
         conduits.clear();
+        transferRates.clear();
         if (tag.contains("parts", Tag.TAG_LIST)) {
             for (Tag value : tag.getList("parts", Tag.TAG_COMPOUND)) {
                 var entry = (CompoundTag) value;
@@ -134,10 +165,32 @@ public class ConduitBlockEntity extends BlockEntity implements IConduitHost {
                 var part = new ConduitPart(this, id);
                 var side = Direction.byName(entry.getString("side"));
                 if (side != null) part.side = side;
-                try { part.mode = WorkMode.valueOf(entry.getString("mode")); } catch (IllegalArgumentException ignored) {}
+                if (entry.contains("connectionModes", Tag.TAG_COMPOUND)) {
+                    CompoundTag modes = entry.getCompound("connectionModes");
+                    for (Direction direction : Direction.values()) {
+                        if (!modes.contains(direction.getName(), Tag.TAG_STRING)) continue;
+                        try {
+                            part.connectionMode(direction, ConnectionMode.valueOf(modes.getString(direction.getName())));
+                        } catch (IllegalArgumentException ignored) {}
+                    }
+                } else if (entry.contains("mode", Tag.TAG_STRING)) {
+                    ConnectionMode legacyMode = switch (entry.getString("mode")) {
+                        case "EXTRACT" -> ConnectionMode.IMPORT;
+                        case "INSERT" -> ConnectionMode.EXPORT;
+                        default -> ConnectionMode.NONE;
+                    };
+                    for (Direction direction : Direction.values()) part.connectionMode(direction, legacyMode);
+                }
                 try { part.redstone = RedstoneMode.valueOf(entry.getString("redstone")); } catch (IllegalArgumentException ignored) {}
                 part.priority = entry.getInt("priority");
                 conduits.put(id, part);
+            }
+        }
+        if (tag.contains("transferRates", Tag.TAG_COMPOUND)) {
+            CompoundTag rates = tag.getCompound("transferRates");
+            for (String key : rates.getAllKeys()) {
+                var type = ResourceLocation.tryParse(key);
+                if (type != null) transferRates.put(type, rates.getLong(key));
             }
         }
         initialNetworkScan = true;

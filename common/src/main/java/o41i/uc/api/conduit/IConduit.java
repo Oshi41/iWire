@@ -6,6 +6,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import o41i.uc.api.capability.UniStack;
 import o41i.uc.api.network.IConduitNetwork;
 
 public abstract class IConduit {
@@ -14,10 +15,44 @@ public abstract class IConduit {
     public abstract ResourceLocation conduitType();
 
     public Direction side = Direction.NORTH;
-    public WorkMode mode = WorkMode.EXTRACT;
     public RedstoneMode redstone = RedstoneMode.IGNORED;
     public int priority = 0;
     public IConduitNetwork network = null;
+    private final ConnectionMode[] connectionModes = {
+            ConnectionMode.IMPORT, ConnectionMode.IMPORT, ConnectionMode.IMPORT,
+            ConnectionMode.IMPORT, ConnectionMode.IMPORT, ConnectionMode.IMPORT
+    };
+    private long transferredThisTick;
+    private long transferredOverWindow;
+    private long transferRatePerSecond;
+
+    public ConnectionMode connectionMode(Direction direction) {
+        return connectionModes[direction.ordinal()];
+    }
+
+    public void connectionMode(Direction direction, ConnectionMode mode) {
+        connectionModes[direction.ordinal()] = mode;
+    }
+
+    public long transferRatePerSecond() {
+        return transferRatePerSecond;
+    }
+
+    public void recordTransfer(long amount) {
+        transferredThisTick += amount;
+    }
+
+    public void finishTransferTick() {
+        transferredOverWindow += transferredThisTick;
+        transferredThisTick = 0;
+    }
+
+    public void finishTransferWindow() {
+        transferRatePerSecond = transferredOverWindow;
+        transferredOverWindow = 0;
+    }
+
+    public void publishTransferRate() {}
 
     public abstract boolean canConnect(Direction direction);
     public abstract void tick(Level level, BlockPos blockPos, BlockState blockState, BlockEntity blockEntity);

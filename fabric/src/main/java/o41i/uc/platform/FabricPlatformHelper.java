@@ -3,6 +3,7 @@ package o41i.uc.platform;
 import net.fabricmc.fabric.api.event.registry.FabricRegistryBuilder;
 import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
 import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -12,10 +13,12 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.Fluid;
 import o41i.uc.api.capability.IStorageCap;
 import o41i.uc.capability.FabricFluidCap;
+import o41i.uc.capability.FabricItemCap;
 import o41i.uc.platform.services.IPlatformHelper;
 
 import java.util.function.Supplier;
@@ -37,17 +40,20 @@ public class FabricPlatformHelper extends IPlatformHelper {
     }
 
     @Override
-    public IStorageCap<Fluid> getFluidCap(Level level, BlockPos pos) {
-        for (Direction side : Direction.values()) {
-            var storage = FluidStorage.SIDED.find(level, pos, side);
-            if (storage != null) return new FabricFluidCap(storage);
-        }
+    public IStorageCap<Fluid> getFluidCap(Level level, BlockPos pos, Direction side) {
+        var storage = FluidStorage.SIDED.find(level, pos, side);
+        return storage == null ? null : new FabricFluidCap(storage);
+    }
+
+    @Override
+    public IStorageCap<Long> getEnergyCap(Level level, BlockPos pos, Direction side) {
         return null;
     }
 
     @Override
-    public IStorageCap<Long> getEnergyCap(Level level, BlockPos pos) {
-        return null;
+    public IStorageCap<ItemStack> getItemCap(Level level, BlockPos pos, Direction side) {
+        var storage = ItemStorage.SIDED.find(level, pos, side);
+        return storage == null ? null : new FabricItemCap(storage);
     }
 
     @Override

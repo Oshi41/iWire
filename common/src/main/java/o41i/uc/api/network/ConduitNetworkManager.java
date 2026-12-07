@@ -94,70 +94,81 @@ public final class ConduitNetworkManager {
 
     /** Call at end of server-level tick. Batch changes before computing components. */
     public void tick() {
-        if (dirty.isEmpty() && !rebuild) return;
-        Set<BlockPos> pending = Set.copyOf(dirty);
-        dirty.clear();
-        rebuild = false;
-        for (BlockPos pos : pending) {
-            if (!loaded(pos)) continue;
-            Map<Key, IConduit> found = new HashMap<>();
-            for (IConduit conduit : access.conduitsAt(level, pos)) {
-                found.put(new Key(pos, conduit.conduitType()), conduit);
+        if (!dirty.isEmpty() || rebuild) {
+            Set<BlockPos> pending = Set.copyOf(dirty);
+            dirty.clear();
+            rebuild = false;
+            for (BlockPos pos : pending) {
+                if (!loaded(pos)) continue;
+                Map<Key, IConduit> found = new HashMap<>();
+                for (IConduit conduit : access.conduitsAt(level, pos)) {
+                    found.put(new Key(pos, conduit.conduitType()), conduit);
+                }
+                live.keySet().removeIf(k -> k.pos().equals(pos) && !found.containsKey(k));
+                ids.keySet().removeIf(k -> k.pos().equals(pos) && !found.containsKey(k));
+                live.putAll(found);
             }
-            live.keySet().removeIf(k -> k.pos().equals(pos) && !found.containsKey(k));
-            ids.keySet().removeIf(k -> k.pos().equals(pos) && !found.containsKey(k));
-            live.putAll(found);
-        }
-        live.keySet().removeIf(k -> !loaded(k.pos()));
-        ids.keySet().retainAll(live.keySet());
-        Map<UUID, Integer> sizes = new HashMap<>();
-        ids.values().forEach(id -> sizes.merge(id, 1, Integer::sum));
-        Set<Key> unseen = new HashSet<>(live.keySet());
-        List<List<Key>> components = new ArrayList<>();
-        while (!unseen.isEmpty()) {
-            Key first = unseen.iterator().next();
-            unseen.remove(first);
-            ArrayDeque<Key> queue = new ArrayDeque<>();
-            queue.add(first);
-            List<Key> component = new ArrayList<>();
-            while (!queue.isEmpty()) {
-                Key key = queue.removeFirst();
-                component.add(key);
-                for (Direction direction : Direction.values()) {
-                    Key next = new Key(key.pos().relative(direction), key.type());
-                    if (!unseen.contains(next) || !loaded(next.pos())) continue;
-                    if (access.connects(live.get(key), live.get(next), direction)
-                        && access.connects(live.get(next), live.get(key), direction.getOpposite())) {
-                        unseen.remove(next);
-                        queue.addLast(next);
+            live.keySet().removeIf(k -> !loaded(k.pos()));
+            ids.keySet().retainAll(live.keySet());
+            Map<UUID, Integer> sizes = new HashMap<>();
+            ids.values().forEach(id -> sizes.merge(id, 1, Integer::sum));
+            Set<Key> unseen = new HashSet<>(live.keySet());
+            List<List<Key>> components = new ArrayList<>();
+            while (!unseen.isEmpty()) {
+                Key first = unseen.iterator().next();
+                unseen.remove(first);
+                ArrayDeque<Key> queue = new ArrayDeque<>();
+                queue.add(first);
+                List<Key> component = new ArrayList<>();
+                while (!queue.isEmpty()) {
+                    Key key = queue.removeFirst();
+                    component.add(key);
+                    for (Direction direction : Direction.values()) {
+                        Key next = new Key(key.pos().relative(direction), key.type());
+                        if (!unseen.contains(next) || !loaded(next.pos())) continue;
+                        if (access.connects(live.get(key), live.get(next), direction)
+                            && access.connects(live.get(next), live.get(key), direction.getOpposite())) {
+                            unseen.remove(next);
+                            queue.addLast(next);
+                        }
                     }
                 }
+                components.add(component);
             }
-            components.add(component);
-        }
-        components.sort(Comparator.<List<Key>>comparingInt(List::size).reversed());
-        Set<UUID> claimed = new HashSet<>();
-        networks.clear();
-        for (List<Key> component : components) {
-            UUID id = component.stream().map(ids::get).filter(Objects::nonNull)
-                .filter(candidate -> !claimed.contains(candidate)).distinct()
-                .max(Comparator.<UUID>comparingInt(candidate -> sizes.getOrDefault(candidate, 0))
-                    .thenComparing(Comparator.naturalOrder())).orElseGet(UUID::randomUUID);
-            claimed.add(id);
-            ConduitNetwork network = new ConduitNetwork(id, component.stream().map(live::get).toList());
-            for (Key key : component) {
-                ids.put(key, id);
-                networks.put(key, network);
-                access.assign(live.get(key), network);
-            }
-            List<IConnection<?>> connections = new ArrayList<>();
-            for (Key key : component) {
-                for (Direction side : Direction.values()) {
-                    BlockPos target = key.pos().relative(side);
-                    if (loaded(target)) connections.addAll(access.connections(network, live.get(key), target, side.getOpposite()));
+            components.sort(Comparator.<List<Key>>comparingInt(List::size).reversed());
+            Set<UUID> claimed = new HashSet<>();
+            networks.clear();
+            for (List<Key> component : components) {
+                UUID id = component.stream().map(ids::get).filter(Objects::nonNull)
+                    .filter(candidate -> !claimed.contains(candidate)).distinct()
+                    .max(Comparator.<UUID>comparingInt(candidate -> sizes.getOrDefault(candidate, 0))
+                        .thenComparing(Comparator.naturalOrder())).orElseGet(UUID::randomUUID);
+                claimed.add(id);
+                ConduitNetwork network = new ConduitNetwork(id, component.stream().map(live::get).toList());
+                for (Key key : component) {
+                    ids.put(key, id);
+                    networks.put(key, network);
+                    access.assign(live.get(key), network);
                 }
+                List<IConnection<?>> connections = new ArrayList<>();
+                for (Key key : component) {
+                    for (Direction side : Direction.values()) {
+                        BlockPos target = key.pos().relative(side);
+                        if (loaded(target)) connections.addAll(access.connections(network, live.get(key), target, side.getOpposite()));
+                    }
+                }
+                network.connections(connections);
             }
-            network.connections(connections);
+        }
+
+        Set<ConduitNetwork> currentNetworks = new HashSet<>(networks.values());
+        for (ConduitNetwork network : currentNetworks) ConduitTransfer.transfer(network);
+        for (IConduit conduit : live.values()) conduit.finishTransferTick();
+        if (level.getGameTime() % 20 == 0) {
+            for (IConduit conduit : live.values()) {
+                conduit.finishTransferWindow();
+                conduit.publishTransferRate();
+            }
         }
     }
 }

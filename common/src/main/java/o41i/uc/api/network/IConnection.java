@@ -2,9 +2,9 @@ package o41i.uc.api.network;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.level.Level;
 import o41i.uc.api.capability.IStorageCap;
-
-import java.util.logging.Level;
+import o41i.uc.api.conduit.ConnectionMode;
 
 public interface IConnection<T> {
     IConduitNetwork network();
@@ -18,4 +18,10 @@ public interface IConnection<T> {
     Integer slot();
 
     IStorageCap<T> storageCap();
+
+    ConnectionMode mode();
+
+    int priority();
+
+    void recordTransfer(long amount);
 }

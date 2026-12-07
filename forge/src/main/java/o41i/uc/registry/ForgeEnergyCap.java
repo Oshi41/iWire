@@ -39,6 +39,18 @@ public class ForgeEnergyCap implements IStorageCap<Long> {
     }
 
     @Override
+    public long simulateInsert(int slot, UniStack<Long> stack) {
+        if (slot != 0 || stack == null || stack.isEmpty() || !this._storage.canReceive()) return 0;
+        return this._storage.receiveEnergy((int) Math.min(stack.getAmount(), Integer.MAX_VALUE), true);
+    }
+
+    @Override
+    public long simulateExtract(int slot, UniStack<Long> stack) {
+        if (slot != 0 || stack == null || stack.isEmpty() || !this._storage.canExtract()) return 0;
+        return this._storage.extractEnergy((int) Math.min(stack.getAmount(), Integer.MAX_VALUE), true);
+    }
+
+    @Override
     public UniStack<Long> insert(
             int slot,
             UniStack<Long> stack

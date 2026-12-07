@@ -6,7 +6,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.chunk.LevelChunk;
 import o41i.uc.api.conduit.IConduit;
 import o41i.uc.api.conduit.IConduitHost;
-import o41i.uc.api.conduit.WorkMode;
+import o41i.uc.api.conduit.ConnectionMode;
 import o41i.uc.platform.Services;
 
 import java.util.*;
@@ -66,17 +66,28 @@ public final class WorldNetworkAccess implements ConduitNetworkManager.Access {
             BlockPos target,
             Direction targetFace
     ) {
-        if (!conduit.canConnect(targetFace.getOpposite())) {
+        Direction conduitFace = targetFace.getOpposite();
+        if (!conduit.canConnect(conduitFace)) {
             return List.of();
         }
 
-        // todo implement
-//        return Services.PLATFORM.findConnections(
-//                network,
-//                conduit,
-//                target,
-//                targetFace
-//        );
-        return List.of();
+        ConnectionMode mode = conduit.connectionMode(conduitFace);
+        if (mode == ConnectionMode.NONE) return List.of();
+
+        var kind = o41i.uc.api.Api.CONDUIT_TYPES_REGISTRY.get(conduit.conduitType());
+        if (kind == null) return List.of();
+        return createConnections(kind, conduit, target, targetFace, mode);
+    }
+
+    private static <T> Collection<IConnection<?>> createConnections(
+            o41i.uc.api.kind.IConduitKind<T> kind, IConduit conduit, BlockPos target,
+            Direction targetFace, ConnectionMode mode) {
+        var storage = kind.createFrom(conduit.getLevel(), target, targetFace);
+        if (storage == null) return List.of();
+        var connections = new ArrayList<IConnection<?>>();
+        for (int slot = 0; slot < storage.getSlotsCount(); slot++) {
+            connections.add(new ConduitConnection<>(conduit, target, targetFace, slot, storage, mode));
+        }
+        return connections;
     }
 }

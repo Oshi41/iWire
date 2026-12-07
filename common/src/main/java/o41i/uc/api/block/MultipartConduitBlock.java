@@ -28,6 +28,7 @@ import o41i.uc.Constants;
 import o41i.uc.api.Api;
 import o41i.uc.api.blockentity.ConduitBlockEntity;
 import o41i.uc.api.item.ConduitItem;
+import o41i.uc.api.conduit.ConnectionMode;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -74,16 +75,32 @@ public class MultipartConduitBlock extends BaseEntityBlock {
     }
 
     @Override protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!player.isShiftKeyDown() || !player.getMainHandItem().isEmpty() || !player.getOffhandItem().isEmpty()) {
+        if (!player.getMainHandItem().isEmpty() || !player.getOffhandItem().isEmpty()) {
             return InteractionResult.PASS;
         }
         if (!(level.getBlockEntity(pos) instanceof ConduitBlockEntity host)) return InteractionResult.PASS;
         var type = ConduitLayout.at(level, pos, host.types(), hit.getLocation().subtract(pos.getX(), pos.getY(), pos.getZ()));
         if (type == null) return InteractionResult.PASS;
         if (!player.getAbilities().mayBuild || !level.mayInteract(player, pos)) return InteractionResult.FAIL;
+        if (player.isShiftKeyDown()) {
+            if (level.isClientSide) return InteractionResult.SUCCESS;
+            if (!host.removePart(type)) return InteractionResult.FAIL;
+            if (!player.getAbilities().instabuild) popResource(level, pos, ConduitItem.stackFor(type));
+            return InteractionResult.CONSUME;
+        }
         if (level.isClientSide) return InteractionResult.SUCCESS;
-        if (!host.removePart(type)) return InteractionResult.FAIL;
-        if (!player.getAbilities().instabuild) popResource(level, pos, ConduitItem.stackFor(type));
+        if (!host.cycleConnectionMode(type, hit.getDirection())) return InteractionResult.FAIL;
+        ConnectionMode nextMode = host.getConduits().stream()
+                .filter(conduit -> conduit.conduitType().equals(type))
+                .map(conduit -> conduit.connectionMode(hit.getDirection()))
+                .findFirst().orElse(ConnectionMode.NONE);
+        player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+                "message.universal_conduits.connection_mode",
+                net.minecraft.network.chat.Component.translatable("direction.minecraft." + hit.getDirection().getName()),
+                net.minecraft.network.chat.Component.translatable(
+                        "connection_mode.universal_conduits."
+                                + nextMode.name().toLowerCase(java.util.Locale.ROOT))
+        ), true);
         return InteractionResult.CONSUME;
     }
 

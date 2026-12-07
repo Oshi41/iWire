@@ -7,6 +7,10 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.phys.AABB;
@@ -25,6 +29,7 @@ import net.minecraftforge.fml.loading.FMLLoader;
 import o41i.uc.registry.CustomHolder;
 import o41i.uc.registry.ForgeEnergyCap;
 import o41i.uc.registry.ForgeFluidCap;
+import o41i.uc.registry.ForgeItemCap;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -56,28 +61,52 @@ public class ForgePlatformHelper extends IPlatformHelper {
 
 
     @Override
-    public IStorageCap<Fluid> getFluidCap(Level level, BlockPos pos) {
+    public IStorageCap<Fluid> getFluidCap(Level level, BlockPos pos, Direction side) {
         var entity = level.getBlockEntity(pos);
         if (entity != null){
-            var cap = entity.getCapability(ForgeCapabilities.FLUID_HANDLER).resolve();
+            var cap = entity.getCapability(ForgeCapabilities.FLUID_HANDLER, side).resolve();
             if (cap.isPresent()){
                 return new ForgeFluidCap(cap.get());
             }
+        }
+        for (Entity target : level.getEntities((Entity) null, new AABB(pos), EntitySelector.ENTITY_STILL_ALIVE)) {
+            var cap = target.getCapability(ForgeCapabilities.FLUID_HANDLER, side).resolve();
+            if (cap.isPresent()) return new ForgeFluidCap(cap.get());
         }
 
         return null;
     }
 
     @Override
-    public IStorageCap<Long> getEnergyCap(Level level, BlockPos pos) {
+    public IStorageCap<Long> getEnergyCap(Level level, BlockPos pos, Direction side) {
         var entity = level.getBlockEntity(pos);
         if (entity != null){
-            var cap = entity.getCapability(ForgeCapabilities.ENERGY).resolve();
+            var cap = entity.getCapability(ForgeCapabilities.ENERGY, side).resolve();
             if (cap.isPresent()){
                 return new ForgeEnergyCap(cap.get());
             }
         }
+        for (Entity target : level.getEntities((Entity) null, new AABB(pos), EntitySelector.ENTITY_STILL_ALIVE)) {
+            var cap = target.getCapability(ForgeCapabilities.ENERGY, side).resolve();
+            if (cap.isPresent()) return new ForgeEnergyCap(cap.get());
+        }
 
+        return null;
+    }
+
+    @Override
+    public IStorageCap<ItemStack> getItemCap(Level level, BlockPos pos, Direction side) {
+        var entity = level.getBlockEntity(pos);
+        if (entity instanceof Container container) return new o41i.uc.api.capability.ItemStorageCap(container, side);
+        if (entity != null) {
+            var cap = entity.getCapability(ForgeCapabilities.ITEM_HANDLER, side).resolve();
+            if (cap.isPresent()) return new ForgeItemCap(cap.get());
+        }
+        for (Entity target : level.getEntities((Entity) null, new AABB(pos), EntitySelector.ENTITY_STILL_ALIVE)) {
+            if (target instanceof Container container) return new o41i.uc.api.capability.ItemStorageCap(container, side);
+            var cap = target.getCapability(ForgeCapabilities.ITEM_HANDLER, side).resolve();
+            if (cap.isPresent()) return new ForgeItemCap(cap.get());
+        }
         return null;
     }
 

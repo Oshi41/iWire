@@ -54,6 +54,25 @@ public class ForgeFluidCap implements IStorageCap<Fluid> {
     }
 
     @Override
+    public long simulateInsert(int slot, UniStack<Fluid> stack) {
+        if (!isValidSlot(slot) || stack == null || stack.isEmpty()) return 0;
+        var resource = new FluidStack(stack.stack, (int) Math.min(stack.getAmount(), Integer.MAX_VALUE));
+        if (!this._storage.isFluidValid(slot, resource)) return 0;
+        var current = this._storage.getFluidInTank(slot);
+        if (!current.isEmpty() && current.getFluid() != resource.getFluid()) return 0;
+        return this._storage.fill(resource, IFluidHandler.FluidAction.SIMULATE);
+    }
+
+    @Override
+    public long simulateExtract(int slot, UniStack<Fluid> stack) {
+        if (!isValidSlot(slot) || stack == null || stack.isEmpty()) return 0;
+        var current = this._storage.getFluidInTank(slot);
+        if (current.isEmpty() || current.getFluid() != stack.stack) return 0;
+        var requested = new FluidStack(current.getFluid(), (int) Math.min(stack.getAmount(), current.getAmount()));
+        return this._storage.drain(requested, IFluidHandler.FluidAction.SIMULATE).getAmount();
+    }
+
+    @Override
     public UniStack<Fluid> insert(
             int slot,
             UniStack<Fluid> stack

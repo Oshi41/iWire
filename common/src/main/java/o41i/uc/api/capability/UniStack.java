@@ -26,4 +26,8 @@ public class UniStack<T> {
     public boolean isEmpty() {
         return this.getAmount() == 0 || this.isEmpty.apply(stack);
     }
+
+    public UniStack<T> withAmount(long amount) {
+        return new UniStack<>(stack, ignored -> amount, isEmpty);
+    }
 }

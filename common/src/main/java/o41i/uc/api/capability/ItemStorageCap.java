@@ -84,6 +84,29 @@ public class ItemStorageCap implements IStorageCap<ItemStack> {
     }
 
     @Override
+    public long simulateInsert(int slot, UniStack<ItemStack> toTransfer) {
+        slot = resolveSlot(slot);
+        if (toTransfer == null || toTransfer.isEmpty()) return 0;
+        ItemStack incoming = toTransfer.stack;
+        ItemStack existing = container.getItem(slot);
+        if (!canInsert(slot, incoming)
+                || (!existing.isEmpty() && !ItemStack.isSameItemSameComponents(existing, incoming))) return 0;
+        int maxSize = Math.min(incoming.getMaxStackSize(), container.getMaxStackSize(incoming));
+        int availableSpace = Math.max(0, maxSize - existing.getCount());
+        return Math.min(availableSpace, Math.min(toTransfer.getAmount(), incoming.getCount()));
+    }
+
+    @Override
+    public long simulateExtract(int slot, UniStack<ItemStack> toTransfer) {
+        slot = resolveSlot(slot);
+        if (toTransfer == null || toTransfer.isEmpty()) return 0;
+        ItemStack existing = container.getItem(slot);
+        if (existing.isEmpty() || !ItemStack.isSameItemSameComponents(existing, toTransfer.stack)
+                || !canExtract(slot, existing)) return 0;
+        return Math.min(existing.getCount(), toTransfer.getAmount());
+    }
+
+    @Override
     public UniStack<ItemStack> insert(
             int slot,
             UniStack<ItemStack> toTransfer

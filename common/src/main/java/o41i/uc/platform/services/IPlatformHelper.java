@@ -2,11 +2,13 @@ package o41i.uc.platform.services;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.Fluid;
 import o41i.uc.api.capability.IStorageCap;
@@ -25,8 +27,9 @@ public abstract class IPlatformHelper {
 
     public abstract boolean isDevEnvironment();
 
-    public abstract IStorageCap<Fluid> getFluidCap(Level level, BlockPos pos);
-    public abstract IStorageCap<Long> getEnergyCap(Level level, BlockPos pos);
+    public abstract IStorageCap<Fluid> getFluidCap(Level level, BlockPos pos, Direction side);
+    public abstract IStorageCap<Long> getEnergyCap(Level level, BlockPos pos, Direction side);
+    public abstract IStorageCap<ItemStack> getItemCap(Level level, BlockPos pos, Direction side);
     public abstract CreativeModeTab.Builder creativeTabBuilder();
 
     //endregion

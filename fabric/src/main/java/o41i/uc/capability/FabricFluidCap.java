@@ -70,6 +70,35 @@ public class FabricFluidCap implements IStorageCap<Fluid> {
     }
 
     @Override
+    public long simulateInsert(int slot, UniStack<Fluid> stack) {
+        if (!this._storage.supportsInsertion() || stack == null || stack.isEmpty()) {
+            return 0;
+        }
+        var view = getView(slot);
+        if (view == null) return 0;
+        var variant = FluidVariant.of(stack.stack);
+        try (var transaction = Transaction.openOuter()) {
+            if (view instanceof SingleSlotStorage<FluidVariant> tank) {
+                return tank.insert(variant, stack.getAmount(), transaction);
+            }
+            return this._storage.insert(variant, stack.getAmount(), transaction);
+        }
+    }
+
+    @Override
+    public long simulateExtract(int slot, UniStack<Fluid> stack) {
+        if (!this._storage.supportsExtraction() || stack == null || stack.isEmpty()) {
+            return 0;
+        }
+        var view = getView(slot);
+        if (view == null || view.isResourceBlank()
+                || view.getResource().getFluid() != stack.stack) return 0;
+        try (var transaction = Transaction.openOuter()) {
+            return view.extract(view.getResource(), Math.min(stack.getAmount(), view.getAmount()), transaction);
+        }
+    }
+
+    @Override
     public UniStack<Fluid> insert(
             int slot,
             UniStack<Fluid> stack
