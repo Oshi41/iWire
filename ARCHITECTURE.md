@@ -70,7 +70,7 @@ This persistence is topology state rather than resource state. Inventories, flui
 
 `IConduitKind<T>` defines a display color and a method to create an `IStorageCap<T>` for a block position.
 
-- `ItemKindConduit` discovers a vanilla `Container` or a nearby player inventory.
+- `ItemKindConduit` discovers vanilla block containers and loader-provided block storage.
 - `FluidKindConduit` delegates to the current loader's fluid capability API.
 - `EnergyKindConduit` delegates to the current loader's energy capability API.
 - `ExternalConduitKind` reserves an optional kind with a color but has no storage implementation.
@@ -118,7 +118,7 @@ The generic model is the intended boundary between loader-specific transfer APIs
 ### NeoForge
 
 - Uses NeoForge `DeferredHolder` and register events.
-- Discovers block and entity fluid/energy capabilities and block item-handler capabilities at the adjacent position.
+- Discovers block fluid, energy, and item-handler capabilities at the adjacent position.
 - Uses a lowest-priority `BlockEvent.BreakEvent` listener.
 
 ## Extension guide

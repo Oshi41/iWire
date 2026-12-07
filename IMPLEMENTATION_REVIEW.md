@@ -35,7 +35,7 @@ The common module test task and compile tasks for all three loaders pass with JD
 
 **Impact: medium**
 
-`ConduitItem.useOn` and `ConduitLayout` perform entity-blocking checks, but the placement and break paths should receive dedicated integration tests across adjacent clusters and entities. Network rebuild occurs once per server tick, but block changes that happen outside the injected `Level.setBlock` path may require explicit `blockChanged` calls.
+`ConduitItem.useOn` and `ConduitLayout` operate against adjacent blocks. The placement and break paths should receive dedicated integration tests across adjacent clusters. Network rebuild occurs once per server tick, but block changes that happen outside the injected `Level.setBlock` path may require explicit `blockChanged` calls.
 
 **Future work:** add tests for placement, lane removal, connected-component rebuilding, chunk transitions, and block-state neighbor notifications.
 
@@ -53,7 +53,7 @@ Every face defaults to Import for backward compatibility. A producer-to-consumer
 
 Fabric supports Fabric Transfer item and fluid storage, but has no energy adapter. Optional external kinds are also not connected, and Forge item handlers are block-entity based.
 
-**Future work:** add a supported Fabric energy API integration, entity-backed inventories where supported, and external-kind adapters.
+**Future work:** add a supported Fabric energy API integration and external-kind adapters.
 
 ### Medium: persisted controls not yet applied
 

@@ -59,10 +59,6 @@ public final class ConduitItem extends BlockItem {
         }
         var next = new HashSet<>(host.types());
         next.add(type);
-        for (var box : ConduitLayout.boxes(level, pos, next).get(type)) {
-            if (!level.getEntities((net.minecraft.world.entity.Entity) null, box.move(pos),
-                    entity -> !entity.isSpectator() && entity.blocksBuilding).isEmpty()) return InteractionResult.FAIL;
-        }
         if (level.isClientSide) return InteractionResult.SUCCESS;
         if (!host.addPart(type)) return InteractionResult.FAIL;
         if (player == null || !player.getAbilities().instabuild) context.getItemInHand().shrink(1);
@@ -72,10 +68,6 @@ public final class ConduitItem extends BlockItem {
     @Override protected @Nullable BlockState getPlacementState(BlockPlaceContext context) {
         var type = type(context.getItemInHand());
         if (type == null || !Api.CONDUIT_TYPES_REGISTRY.containsKey(type)) return null;
-        for (var box : ConduitLayout.boxes(context.getLevel(), context.getClickedPos(), java.util.Set.of(type)).get(type)) {
-            if (!context.getLevel().getEntities((net.minecraft.world.entity.Entity) null, box.move(context.getClickedPos()),
-                    entity -> !entity.isSpectator() && entity.blocksBuilding).isEmpty()) return null;
-        }
         return super.getPlacementState(context);
     }
 }

@@ -4,14 +4,11 @@ import com.mojang.serialization.Lifecycle;
 import net.minecraft.core.*;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.Container;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.Fluid;
-import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -45,10 +42,6 @@ public class NeoForgePlatformHelper extends IPlatformHelper {
     public IStorageCap<Fluid> getFluidCap(Level level, BlockPos pos, Direction side) {
         var blockCap = level.getCapability(Capabilities.FluidHandler.BLOCK, pos, side);
         if (blockCap != null) return new ForgeFluidCap(blockCap);
-        for (Entity entity : level.getEntities((Entity) null, new AABB(pos), EntitySelector.ENTITY_STILL_ALIVE)) {
-            var cap = entity.getCapability(Capabilities.FluidHandler.ENTITY, side);
-            if (cap != null) return new ForgeFluidCap(cap);
-        }
         return null;
     }
 
@@ -56,10 +49,6 @@ public class NeoForgePlatformHelper extends IPlatformHelper {
     public IStorageCap<Long> getEnergyCap(Level level, BlockPos pos, Direction side) {
         var blockCap = level.getCapability(Capabilities.EnergyStorage.BLOCK, pos, side);
         if (blockCap != null) return new ForgeEnergyCap(blockCap);
-        for (Entity entity : level.getEntities((Entity) null, new AABB(pos), EntitySelector.ENTITY_STILL_ALIVE)) {
-            var cap = entity.getCapability(Capabilities.EnergyStorage.ENTITY, side);
-            if (cap != null) return new ForgeEnergyCap(cap);
-        }
         return null;
     }
 
@@ -71,13 +60,6 @@ public class NeoForgePlatformHelper extends IPlatformHelper {
         }
         var handler = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, side);
         if (handler != null) return new ForgeItemCap(handler);
-        for (Entity entity : level.getEntities((Entity) null, new AABB(pos), EntitySelector.ENTITY_STILL_ALIVE)) {
-            if (entity instanceof Container vanilla) {
-                return new o41i.uc.api.capability.ItemStorageCap(vanilla, side);
-            }
-            var entityHandler = entity.getCapability(Capabilities.ItemHandler.ENTITY);
-            if (entityHandler != null) return new ForgeItemCap(entityHandler);
-        }
         return null;
     }
 

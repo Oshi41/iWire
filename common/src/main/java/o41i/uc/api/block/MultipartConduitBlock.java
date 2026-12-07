@@ -79,8 +79,12 @@ public class MultipartConduitBlock extends BaseEntityBlock {
             return InteractionResult.PASS;
         }
         if (!(level.getBlockEntity(pos) instanceof ConduitBlockEntity host)) return InteractionResult.PASS;
-        var type = ConduitLayout.at(level, pos, host.types(), hit.getLocation().subtract(pos.getX(), pos.getY(), pos.getZ()));
-        if (type == null) return InteractionResult.PASS;
+        var selection = ConduitLayout.select(level, pos, host.types(), hit.getLocation().subtract(pos.getX(), pos.getY(), pos.getZ()));
+        if (selection == null) return InteractionResult.PASS;
+        var type = selection.type();
+        // A collar can be clicked from any of its visible faces. Always configure
+        // the adjacent machine's connection, not the normal of the clicked quad.
+        var connectionSide = selection.connectionSide() == null ? hit.getDirection() : selection.connectionSide();
         if (!player.getAbilities().mayBuild || !level.mayInteract(player, pos)) return InteractionResult.FAIL;
         if (player.isShiftKeyDown()) {
             if (level.isClientSide) return InteractionResult.SUCCESS;
@@ -89,15 +93,15 @@ public class MultipartConduitBlock extends BaseEntityBlock {
             return InteractionResult.CONSUME;
         }
         if (level.isClientSide) return InteractionResult.SUCCESS;
-        if (!host.cycleConnectionMode(type, hit.getDirection())) return InteractionResult.FAIL;
+        if (!host.cycleConnectionMode(type, connectionSide)) return InteractionResult.FAIL;
         ConnectionMode nextMode = host.getConduits().stream()
                 .filter(conduit -> conduit.conduitType().equals(type))
-                .map(conduit -> conduit.connectionMode(hit.getDirection()))
+                .map(conduit -> conduit.connectionMode(connectionSide))
                 .findFirst().orElse(ConnectionMode.NONE);
         player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
                 "message.universal_conduits.connection_mode",
                 net.minecraft.network.chat.Component.translatable(
-                        "direction.universal_conduits." + hit.getDirection().getName()),
+                        "direction.universal_conduits." + connectionSide.getName()),
                 net.minecraft.network.chat.Component.translatable(
                         "connection_mode.universal_conduits."
                                 + nextMode.name().toLowerCase(java.util.Locale.ROOT))
