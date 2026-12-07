@@ -56,12 +56,12 @@ public class Api {
         ITEMS = Services.PLATFORM.register(CONDUIT_TYPES_KEY, id("items"), ItemKindConduit::new);
         FLUIDS = Services.PLATFORM.register(CONDUIT_TYPES_KEY, id("fluids"), FluidKindConduit::new);
         ENERGY = Services.PLATFORM.register(CONDUIT_TYPES_KEY, id("energy"), EnergyKindConduit::new);
-        HEAT = registerExternal("heat", 0xFF9A32);
-        CHEMICAL = registerExternal("chemical", 0xC8D92D);
-        ESSENCE = registerExternal("essence", 0xA454D6);
-        MANA = registerExternal("mana", 0x27C9CE);
-        AE2 = registerExternal("ae2", 0x9467E8);
-        RS = registerExternal("rs", 0xE2EAF4);
+        HEAT = registerExternal("heat", 0xFF961F);
+        CHEMICAL = registerExternal("chemical", 0xD5D927);
+        ESSENCE = registerExternal("essence", 0xA45DE2);
+        MANA = registerExternal("mana", 0x18C9C1);
+        AE2 = registerExternal("ae2", 0x3549BD);
+        RS = registerExternal("rs", 0xF0F0F0);
 
         CONDUIT = registerBlock("conduit", () -> new MultipartConduitBlock(
                 BlockBehaviour.Properties.of().strength(0.8f).noOcclusion().dynamicShape()));
