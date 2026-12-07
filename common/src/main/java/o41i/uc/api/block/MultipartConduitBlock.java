@@ -2,6 +2,7 @@ package o41i.uc.api.block;
 
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.HitResult;
@@ -28,7 +29,6 @@ import o41i.uc.Constants;
 import o41i.uc.api.Api;
 import o41i.uc.api.blockentity.ConduitBlockEntity;
 import o41i.uc.api.item.ConduitItem;
-import o41i.uc.api.conduit.ConnectionMode;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -82,9 +82,6 @@ public class MultipartConduitBlock extends BaseEntityBlock {
         var selection = ConduitLayout.select(level, pos, host.types(), hit.getLocation().subtract(pos.getX(), pos.getY(), pos.getZ()));
         if (selection == null) return InteractionResult.PASS;
         var type = selection.type();
-        // A collar can be clicked from any of its visible faces. Always configure
-        // the adjacent machine's connection, not the normal of the clicked quad.
-        var connectionSide = selection.connectionSide() == null ? hit.getDirection() : selection.connectionSide();
         if (!player.getAbilities().mayBuild || !level.mayInteract(player, pos)) return InteractionResult.FAIL;
         if (player.isShiftKeyDown()) {
             if (level.isClientSide) return InteractionResult.SUCCESS;
@@ -93,33 +90,19 @@ public class MultipartConduitBlock extends BaseEntityBlock {
             return InteractionResult.CONSUME;
         }
         if (level.isClientSide) return InteractionResult.SUCCESS;
-        if (selection.connectionSide() == null) {
-            if (!host.toggleConduitConnection(type, connectionSide)) return InteractionResult.PASS;
-            boolean disconnected = host.getConduits().stream()
-                    .filter(conduit -> conduit.conduitType().equals(type))
-                    .anyMatch(conduit -> conduit.connectionDisconnected(connectionSide));
-            player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
-                    "message.universal_conduits.conduit_connection",
-                    net.minecraft.network.chat.Component.translatable(
-                            "direction.universal_conduits." + connectionSide.getName()),
-                    net.minecraft.network.chat.Component.translatable(
-                            disconnected ? "connection_status.universal_conduits.disconnected"
-                                    : "connection_status.universal_conduits.connected")
-            ), true);
-            return InteractionResult.CONSUME;
-        }
-        if (!host.cycleConnectionMode(type, connectionSide)) return InteractionResult.FAIL;
-        ConnectionMode nextMode = host.getConduits().stream()
+        if (selection.connectionSide() != null) return InteractionResult.PASS;
+        Direction side = hit.getDirection();
+        if (!host.toggleConduitConnection(type, side)) return InteractionResult.PASS;
+        boolean disconnected = host.getConduits().stream()
                 .filter(conduit -> conduit.conduitType().equals(type))
-                .map(conduit -> conduit.connectionMode(connectionSide))
-                .findFirst().orElse(ConnectionMode.NONE);
+                .anyMatch(conduit -> conduit.connectionDisconnected(side));
         player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
-                "message.universal_conduits.connection_mode",
+                "message.universal_conduits.conduit_connection",
                 net.minecraft.network.chat.Component.translatable(
-                        "direction.universal_conduits." + connectionSide.getName()),
+                        "direction.universal_conduits." + side.getName()),
                 net.minecraft.network.chat.Component.translatable(
-                        "connection_mode.universal_conduits."
-                                + nextMode.name().toLowerCase(java.util.Locale.ROOT))
+                        disconnected ? "connection_status.universal_conduits.disconnected"
+                                : "connection_status.universal_conduits.connected")
         ), true);
         return InteractionResult.CONSUME;
     }

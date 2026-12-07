@@ -18,9 +18,8 @@ import o41i.uc.api.conduit.IConduit;
 
 import java.util.*;
 
-/** Shared geometry for rendering, collision and selection. The installed bundle
- * determines thickness and packing. Opposite conduit faces use the same common
- * type set, so independently computed neighboring meshes always meet. */
+/** Shared geometry for rendering, collision and selection. Fixed lane slots and
+ * pipe diameter keep independently computed neighboring meshes aligned. */
 public final class ConduitLayout {
     private ConduitLayout() {}
 
@@ -30,6 +29,8 @@ public final class ConduitLayout {
     private static final double SPINE_DEPTH = 3.0 / 64.0;
     private static final double SOCKET_DEPTH = 5.0 / 64.0;
     private static final double SPINE_HALF = 1.0 / 32.0;
+    private static final double PIPE_DIAMETER = 1.0 / 16.0;
+    private static final int SLOT_COUNT = 9;
     private static final double HIT_EPSILON = 0.00001;
     private static final double ADAPTER_STUB = MARGIN / 8;
     private static final int ADAPTER_SLICES = 4;
@@ -90,8 +91,7 @@ public final class ConduitLayout {
     /** connectionSide is non-null when selecting a machine port or its pipe arm. */
     public record Selection(ResourceLocation type, Direction connectionSide) {}
 
-    /** Each axis has a unique rank for each type. Any two perpendicular runs of
-     * different types therefore differ on their shared transverse axis. */
+    /** Each lane has a unique coordinate pair in every axis-aligned cross-section. */
     private record Lane(double x, double y, double z, double half) {
         AABB hub() { return new AABB(x-half, y-half, z-half, x+half, y+half, z+half); }
         double u(Direction side) { return side.getAxis() == Direction.Axis.X ? y : x; }
@@ -175,9 +175,9 @@ public final class ConduitLayout {
         if (level == null || installed.isEmpty() || Collections.disjoint(registered, installed)) {
             return new Query(cache, snapshot(registered, installed, (type, side) -> Connection.NONE));
         }
-        var modes = new HashMap<ResourceLocation, IConduit>();
+        var parts = new HashMap<ResourceLocation, IConduit>();
         if (host != null) {
-            for (var conduit : host.getConduits()) modes.put(conduit.conduitType(), conduit);
+            for (var conduit : host.getConduits()) parts.put(conduit.conduitType(), conduit);
         }
         var loaded = EnumSet.noneOf(Direction.class);
         var conduitNeighbors = new EnumMap<Direction, Set<ResourceLocation>>(Direction.class);
@@ -189,14 +189,14 @@ public final class ConduitLayout {
                 conduitNeighbors.put(side, other.types());
             }
         }
-        // Sample actual state, rather than relying on neighbor-update callbacks: this
-        // also invalidates after chunk load/unload, packet updates, and mode changes.
+        // Sample actual conduit links rather than stale machine capability state.
         return new Query(cache, snapshot(registered, installed, (type, side) -> {
-            var conduit = modes.get(type);
-            if (conduit != null && conduit.connectionDisconnected(side)) return Connection.NONE;
-            return resolveConnection(loaded.contains(side), conduitNeighbors.get(side), type,
-                    conduit != null && conduit.connectionAvailable(side),
-                    conduit == null ? ConnectionMode.NONE : conduit.connectionMode(side));
+            var conduit = parts.get(type);
+            if (!loaded.contains(side) || conduit == null || conduit.connectionDisconnected(side)) {
+                return Connection.NONE;
+            }
+            Set<ResourceLocation> neighbors = conduitNeighbors.get(side);
+            return neighbors != null && neighbors.contains(type) ? Connection.CONDUIT : Connection.NONE;
         }));
     }
 
@@ -216,64 +216,65 @@ public final class ConduitLayout {
         return available ? new Connection(Link.MACHINE, mode) : Connection.NONE;
     }
 
-    /** Target side length in Minecraft texture pixels (one block = 16 px). */
+    /** Fixed pipe diameter in block units. */
     static double targetDiameter(int count) {
         if (count < 1) throw new IllegalArgumentException("Empty bundle has no diameter");
-        return (count <= 3 ? 3.0 : count <= 7 ? 1.5 : 1.125) / 16.0;
+        return PIPE_DIAMETER;
     }
 
-    // Keep a deterministic order on every axis. Compact ranks are restrictions
-    // of these orders, never a new permutation depending on the active subset.
-    private record LaneOrder(List<ResourceLocation> x, List<ResourceLocation> y, List<ResourceLocation> z) {}
+    private record Slot(int x, int y, int z) {}
+    private record LaneOrder(Map<ResourceLocation, Slot> slots) {}
     private record Profile(Map<ResourceLocation, Lane> lanes, double half,
                            double socketHalf, double collarHalf) {}
 
     private static LaneOrder laneOrder(List<ResourceLocation> ordered) {
-        int count = ordered.size();
-        int yStride = coprimeStride(count, count - 2, -1);
-        int zStride = coprimeStride(count, count - 4, yStride);
-        var y = new ResourceLocation[count];
-        var z = new ResourceLocation[count];
-        for (int i = 0; i < count; i++) {
-            y[(int)(((long)i * yStride + count - 1) % count)] = ordered.get(i);
-            z[(int)(((long)i * zStride + count - 1) % count)] = ordered.get(i);
+        int capacity = SLOT_COUNT * SLOT_COUNT;
+        if (ordered.size() > capacity) {
+            throw new IllegalArgumentException("At most " + capacity + " conduit types can have fixed lanes");
         }
-        return new LaneOrder(ordered, List.of(y), List.of(z));
-    }
-
-    private static Map<ResourceLocation, Double> axisPositions(List<ResourceLocation> order,
-                                                               Set<ResourceLocation> active, double cell) {
-        var result = new HashMap<ResourceLocation, Double>();
-        int rank = 0;
-        for (var type : order) {
-            if (active.contains(type)) result.put(type, MARGIN + (rank++ + 0.5) * cell);
+        var slots = new LinkedHashMap<ResourceLocation, Slot>();
+        var occupied = new HashSet<Slot>();
+        for (int i = 0; i < BUILT_INS.size() && i < ordered.size(); i++) {
+            int x = i;
+            int y = i * 4 % SLOT_COUNT;
+            int z = i * 5 % SLOT_COUNT;
+            var slot = new Slot(x, y, z);
+            slots.put(ordered.get(i), slot);
+            occupied.add(slot);
         }
-        return result;
+        for (int x = 0, i = BUILT_INS.size(); i < ordered.size(); x++) {
+            for (int y = 0; y < SLOT_COUNT && i < ordered.size(); y++) {
+                Slot slot = new Slot(x, y, (x + y) % SLOT_COUNT);
+                if (!occupied.add(slot)) continue;
+                slots.put(ordered.get(i++), slot);
+            }
+        }
+        return new LaneOrder(Collections.unmodifiableMap(slots));
     }
 
     private static Profile profile(LaneOrder order, Set<ResourceLocation> active) {
         if (active.isEmpty()) return new Profile(Map.of(), 0, 0, 0);
-        double cell = (1 - 2 * MARGIN) / active.size();
-        // Large add-on registries can require thinner lanes. Reserve a gap on
-        // each axis and leave room for the visible collar and socket.
-        double half = Math.min(targetDiameter(active.size()) / 2, cell * 0.44);
-        var x = axisPositions(order.x(), active, cell);
-        var y = axisPositions(order.y(), active, cell);
-        var z = axisPositions(order.z(), active, cell);
+        double half = PIPE_DIAMETER / 2;
         var lanes = new HashMap<ResourceLocation, Lane>();
-        for (var type : active) lanes.put(type, new Lane(x.get(type), y.get(type), z.get(type), half));
-        return new Profile(lanes, half, Math.min(cell * 0.48, half * 1.20),
-                Math.min(cell * 0.46, half * 1.10));
+        for (var type : active) {
+            Slot slot = order.slots().get(type);
+            double cell = (1 - 2 * MARGIN) / SLOT_COUNT;
+            lanes.put(type, new Lane(MARGIN + (slot.x() + 0.5) * cell,
+                    MARGIN + (slot.y() + 0.5) * cell,
+                    MARGIN + (slot.z() + 0.5) * cell, half));
+        }
+        return new Profile(lanes, half, half * 1.20, half * 1.10);
     }
 
     static Geometry build(Collection<ResourceLocation> registered, Collection<ResourceLocation> installed,
                           Connections connections) {
         var ordered = new ArrayList<>(BUILT_INS);
         var extra = new TreeSet<>(registered);
+        extra.addAll(installed);
         extra.removeAll(BUILT_INS);
         ordered.addAll(extra);
         var missing = new TreeSet<>(installed);
-        missing.removeAll(ordered);
+        missing.removeAll(registered);
         var active = new LinkedHashSet<ResourceLocation>();
         for (var id : ordered) if (installed.contains(id)) active.add(id);
         var order = laneOrder(ordered);
@@ -281,7 +282,6 @@ public final class ConduitLayout {
         var registeredTypes = Set.copyOf(registered);
         var links = new HashMap<PortKey, Connection>();
         var faceTypes = new EnumMap<Direction, Set<ResourceLocation>>(Direction.class);
-        var machineFaces = EnumSet.noneOf(Direction.class);
         for (var type : active) {
             if (!registeredTypes.contains(type)) continue;
             for (var side : Direction.values()) {
@@ -290,15 +290,11 @@ public final class ConduitLayout {
                 links.put(new PortKey(type, side), connection);
                 if (connection.link() == Link.CONDUIT) {
                     faceTypes.computeIfAbsent(side, ignored -> new LinkedHashSet<>()).add(type);
-                } else machineFaces.add(side);
+                }
             }
         }
         var faceProfiles = new EnumMap<Direction, Profile>(Direction.class);
-        // A real face is either a neighboring conduit cluster or a machine.
-        // The defensive mixed-face fallback keeps local lanes if an API caller
-        // supplies both link kinds on one face, avoiding crossing machine ports.
-        faceTypes.forEach((side, types) -> faceProfiles.put(side,
-                types.equals(active) || machineFaces.contains(side) ? local : profile(order, types)));
+        faceTypes.forEach((side, types) -> faceProfiles.put(side, local));
         var pipes = new LinkedHashMap<ResourceLocation, List<AABB>>();
         var ports = new EnumMap<Direction, List<Port>>(Direction.class);
         var adapterTypes = new EnumMap<Direction, List<ResourceLocation>>(Direction.class);
@@ -332,11 +328,9 @@ public final class ConduitLayout {
         }
         // Unknown/removed add-ons remain selectable in a corner. Their data
         // cannot resize or move any usable lanes.
-        int index = 0;
         for (var type : missing) {
-            double gap = MARGIN / missing.size();
-            double c = (index++ + 0.5) * gap, w = gap * 0.30;
-            pipes.put(type, List.of(new AABB(c-w, c-w, c-w, c+w, c+w, c+w)));
+            Lane lane = local.lanes().get(type);
+            if (lane != null) pipes.put(type, List.of(lane.hub()));
         }
         var connectors = new ArrayList<Connector>();
         var adapters = new ArrayList<Adapter>();

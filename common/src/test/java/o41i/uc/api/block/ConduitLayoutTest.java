@@ -159,16 +159,17 @@ class ConduitLayoutTest {
         assertEquals(original, reordered);
     }
 
-    @Test void installedButUnconnectedTypesAffectThicknessWithoutCreatingExtraPorts() {
+    @Test void installedButUnconnectedTypesKeepTheirReservedSizeAndPosition() {
         for (Direction side : Direction.values()) {
             var alone = onFace(List.of(ENERGY), side, IMPORT);
             var withIdle = build(TYPES, TYPES, (type, face) ->
                     type.equals(ENERGY) && face == side ? IMPORT : Connection.NONE);
             assertEquals(connector(alone, side).housing(), connector(withIdle, side).housing());
             assertEquals(List.of(ENERGY), connector(withIdle, side).ports().stream().map(Port::type).toList());
-            AABB large = alone.pipes().get(ENERGY).getFirst(), small = withIdle.pipes().get(ENERGY).getFirst();
-            assertEquals(3.0/16, large.maxX-large.minX, EPS);
-            assertEquals(1.125/16, small.maxX-small.minX, EPS);
+            AABB single = alone.pipes().get(ENERGY).getFirst();
+            AABB bundle = withIdle.pipes().get(ENERGY).getFirst();
+            assertEquals(single, bundle);
+            assertEquals(targetDiameter(1), single.maxX-single.minX, EPS);
         }
     }
 
@@ -401,15 +402,18 @@ class ConduitLayoutTest {
         }
     }
 
-    @Test void largeAddonRegistriesHavePositiveNonOverlappingLanes() {
+    @Test void largeAddonRegistriesHavePositiveNonOverlappingLanesOnEachFace() {
         for (int count : List.of(1, 7, 23, 55)) {
             var registered = new ArrayList<>(TYPES);
             IntStream.range(0, count).mapToObj(i -> ResourceLocation.fromNamespaceAndPath("addon", "pipe_"+i))
                     .forEach(registered::add);
-            var geometry = build(registered, registered, (type, side) -> IMPORT);
-            for (var c : geometry.connectors()) assertEquals(registered.size(), c.ports().size());
-            assertDisjoint(allBoxes(geometry));
-            for (AABB box : allBoxes(geometry)) assertValidBox(box);
+            for (Direction side : Direction.values()) {
+                var geometry = build(registered, registered, (type, face) ->
+                        face == side ? IMPORT : Connection.NONE);
+                var laneBoxes = geometry.pipes().values().stream().flatMap(Collection::stream).toList();
+                assertDisjoint(laneBoxes);
+                for (AABB box : laneBoxes) assertValidBox(box);
+            }
         }
     }
 

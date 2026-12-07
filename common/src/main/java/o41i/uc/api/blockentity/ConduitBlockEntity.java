@@ -42,24 +42,18 @@ public class ConduitBlockEntity extends BlockEntity implements IConduitHost {
         return transferRates.getOrDefault(type, 0L);
     }
 
-    public boolean cycleConnectionMode(ResourceLocation type, Direction direction) {
-        IConduit conduit = conduits.get(type);
-        if (conduit == null || !(level instanceof ServerLevel) || isRemoved()) return false;
-        conduit.connectionMode(direction, conduit.connectionMode(direction).next());
-        changed();
-        return true;
-    }
-
     public boolean toggleConduitConnection(ResourceLocation type, Direction direction) {
         if (!(level instanceof ServerLevel serverLevel) || isRemoved()) return false;
         IConduit conduit = conduits.get(type);
         if (conduit == null) return false;
         BlockPos neighborPos = worldPosition.relative(direction);
+        if (!serverLevel.hasChunkAt(neighborPos)) return false;
         if (!(serverLevel.getBlockEntity(neighborPos) instanceof ConduitBlockEntity neighbor)) return false;
         IConduit neighborConduit = neighbor.conduits.get(type);
         if (neighborConduit == null) return false;
 
-        boolean disconnected = !conduit.connectionDisconnected(direction);
+        boolean disconnected = !(conduit.connectionDisconnected(direction)
+                || neighborConduit.connectionDisconnected(direction.getOpposite()));
         conduit.connectionDisconnected(direction, disconnected);
         neighborConduit.connectionDisconnected(direction.getOpposite(), disconnected);
         changed();
@@ -117,6 +111,18 @@ public class ConduitBlockEntity extends BlockEntity implements IConduitHost {
         if (conduits.isEmpty() && !level.removeBlock(worldPosition, false)) {
             conduits.put(type, removed);
             return false;
+        }
+        if (level instanceof ServerLevel serverLevel) {
+            for (Direction direction : Direction.values()) {
+                BlockPos neighborPos = worldPosition.relative(direction);
+                if (!serverLevel.hasChunkAt(neighborPos)
+                        || !(serverLevel.getBlockEntity(neighborPos)
+                        instanceof ConduitBlockEntity neighbor)) continue;
+                IConduit adjacent = neighbor.conduits.get(type);
+                if (adjacent == null || !adjacent.connectionDisconnected(direction.getOpposite())) continue;
+                adjacent.connectionDisconnected(direction.getOpposite(), false);
+                neighbor.changed();
+            }
         }
         removed.network = null;
         if (!isRemoved()) changed(); else notifyNetwork();

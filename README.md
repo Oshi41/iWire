@@ -1,18 +1,17 @@
 # Universal Conduits
 
-**One compact, block-based conduit network for more of your modded Minecraft world.**
+**Compact, block-based conduit lanes for modded Minecraft.**
 
-Universal Conduits is a feature-rich, fast, and extensible block transportation system for Minecraft 1.21. It combines items, fluids, and energy into a single multipart conduit block while keeping every network independent and efficient.
+Universal Conduits combines multiple resource-type lanes in one block for Minecraft 1.21. Matching lanes connect between neighboring conduit blocks; machine connections and resource transfer are not available yet.
 
 > The project is under active development. Loading and transfer behavior may change as more integrations are completed.
 
 ## Highlights
 
 - **Compact:** Mix multiple conduit types in the same block and disconnect individual conduit links.
-- **Fast:** Batched network rebuilds, cached topology, priority-based routing, and per-tick transfer limits keep transfers efficient.
+- **Consistent:** Every conduit has the same 1-pixel diameter and keeps its assigned lane, regardless of neighboring conduits.
 - **Multiloader:** Shared implementation for Fabric, Forge, and NeoForge.
 - **Extensible:** Registry-based conduit kinds and loader-specific storage adapters.
-- **Compatible:** Designed to work with vanilla containers and popular modded storage and power systems.
 
 ## Supported resource types
 
@@ -27,23 +26,33 @@ Universal Conduits is a feature-rich, fast, and extensible block transportation 
 | Applied Energistics 2 | Reserved compatibility conduit kind |
 | Refined Storage | Reserved compatibility conduit kind |
 
-Reserved conduit kinds are registered when their corresponding mod is loaded. Their full cross-mod transfer integrations are part of the roadmap.
+Conduit lanes are available, but machine connections and transfers are not currently enabled.
 
 ## How it works
 
-Each conduit kind maintains its own network, even when two lanes share the same physical block. Matching conduit blocks connect together; adjacent storage blocks and machines become endpoints when they are placed next to a conduit face.
-
-- `IMPORT` pulls resources from adjacent storage.
-- `EXPORT` sends resources into adjacent storage.
-- `NONE` disables a face.
-- Export connections are processed by priority.
+Each conduit kind maintains an independent network. Matching lanes connect automatically to the same reserved position in neighboring conduit blocks. Each lane stays in its predefined place and never changes size when conduits are added or removed.
 
 Place or add different conduit items to the same Multipart Conduit block to build dense, organized transfer clusters.
 
+Built-in lane positions are fixed in the nine-by-nine slot grid. The table shows each lane's `(x, y, z)` slot index; its pixel center on each axis is `2 + (index + 0.5) * 12 / 9`:
+
+| Conduit | Center |
+| --- | --- |
+| ME (AE2) | `(0, 0, 0)` |
+| Chemical | `(1, 4, 5)` |
+| Energy | `(2, 8, 1)` |
+| Essence | `(3, 3, 6)` |
+| Fluid | `(4, 7, 2)` |
+| Heat | `(5, 2, 7)` |
+| Item | `(6, 6, 3)` |
+| Mana | `(7, 1, 8)` |
+| Refined Storage | `(8, 5, 4)` |
+
+Third-party conduit kinds receive stable positions from the remaining slots in sorted resource-ID order. The grid supports up to 81 conduit types.
+
 ## Controls
 
-- **Empty-hand right-click a conduit face:** cycle that face through `IMPORT`, `EXPORT`, and `NONE`.
-- **Empty-hand right-click a conduit pipe end:** connect or disconnect it from the matching adjacent conduit.
+- **Empty-hand right-click a conduit end:** disconnect it from the matching adjacent conduit; right-click again to reconnect.
 - **Sneak + right-click with an empty hand:** remove the selected conduit lane.
 - Ray-hit lane selection preserves the cluster model and keeps removal precise.
 
@@ -55,15 +64,12 @@ Place or add different conduit items to the same Multipart Conduit block to buil
 | Forge | 1.21 | Forge item, fluid, and energy capabilities |
 | NeoForge | 1.21 | NeoForge item, fluid, and energy capabilities |
 
-Jade is optional and shows only the conduit lane under the crosshair, with abbreviated directions.
+These loader storage adapters are not connected to conduit lanes yet. Jade is optional and shows only the conduit lane under the crosshair, with abbreviated directions.
 
 ## Future plans
 
-- **Cross-mod support:** Add real transfer adapters for Mekanism, Thaumcraft, Botania, Applied Energistics 2, Refined Storage, and additional mod ecosystems.
-- **Filtering:** Define accepted resources for each face.
-- **Redstone control:** Complete redstone modes and configurable activation rules.
-- **Configuration:** Expose transfer limits, priorities, redstone settings, and balancing options in-game.
-- **Automation and developer APIs:** Expand conduit-kind and storage-adapter APIs for third-party integrations.
+- **Machine connections and transfers:** Connect conduit networks to inventories and other compatible storage.
+- **Developer APIs:** Expand conduit-kind support for third-party integrations.
 
 ## Building
 

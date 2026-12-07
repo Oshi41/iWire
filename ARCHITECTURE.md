@@ -18,13 +18,13 @@ Loader implementations are selected through `IPlatformHelper` and Java `ServiceL
 
 Each map entry represents one lane, such as `universal_conduits/items`, `universal_conduits/fluids`, or an optional external kind. There can be at most one conduit for a type in a block position.
 
-`ConduitPart` is the default server-side node implementation. It stores its block entity, type, a connection mode for each of the six faces, redstone mode, priority, and assigned network reference. Each face defaults to `IMPORT`; empty-hand right-click cycles that face through `IMPORT`, `EXPORT`, and `NONE`. Sneak-right-click continues to remove the selected conduit lane.
+`ConduitPart` is the default server-side node implementation. It stores its block entity, type, its assigned network, and a disconnect flag for each of the six conduit links. Matching conduit lanes connect automatically. Empty-hand right-click on a conduit end disconnects that matching link; right-click again reconnects it. Sneak-right-click removes the selected lane.
 
 ### Geometry
 
-`ConduitLayout.boxes` derives lanes from the full conduit-kind registry. It sorts resource IDs so adjacent clients and servers reserve the same lane for the same type.
+`ConduitLayout.boxes` assigns each registered type a fixed position in a nine-by-nine Latin-square slot grid, supporting up to 81 types. Built-in lanes have explicit reserved positions; add-on lanes follow in sorted resource-ID order. All pipes use a fixed 1-pixel diameter, and adding or removing lanes does not resize or move the others.
 
-The layout creates one small central cluster and arms toward matching conduit types in neighboring blocks. `ConduitLayout.at` maps a ray hit to a lane for partial removal.
+The layout creates a stable cluster and arms only toward matching, connected conduit types in neighboring blocks. A disconnected link loses its arm on both sides. `ConduitLayout.at` maps a ray hit to a lane for partial removal.
 
 `ConduitClusterRenderer` renders every installed lane by asking `ConduitLayout` for its boxes. Built-in textures are used for known conduit kinds; other kinds use white concrete tinted with the kind color.
 
@@ -51,8 +51,7 @@ Loader break events call `MultipartConduitBlock.interceptBreak` so a multipart c
 5. Creates sorted connected components.
 6. Reuses a previous network UUID when possible.
 7. Assigns the resulting `ConduitNetwork` to every conduit part.
-8. Discovers adjacent storage slots through `WorldNetworkAccess` and builds the network's connection list.
-9. Each server tick transfers resources from `IMPORT` connections to `EXPORT` connections, applying endpoint priority and a per-resource transfer limit.
+8. `WorldNetworkAccess` currently exposes no machine/storage endpoints, so networks only represent matching conduit-to-conduit links.
 
 Components only connect matching conduit kinds. A fluid conduit cannot join an item conduit network, even if they share a physical block position.
 
@@ -60,7 +59,7 @@ Components only connect matching conduit kinds. A fluid conduit cannot join an i
 
 `ConduitNetworkManager.chunkState` saves network UUID membership for conduit positions in a chunk. `chunkLoaded` restores candidate IDs and marks positions dirty.
 
-Chunk unload removes live objects and memberships for that chunk, then rebuilds when chunks return. The host block entity NBT independently preserves installed parts and settings.
+Chunk unload removes live objects and memberships for that chunk, then rebuilds when chunks return. The host block entity NBT independently preserves installed parts and conduit-link disconnect flags.
 
 This persistence is topology state rather than resource state. Inventories, fluid tanks, and energy storage remain owned by their external blocks.
 
@@ -89,16 +88,7 @@ This persistence is topology state rather than resource state. Inventories, flui
 
 The generic model is the intended boundary between loader-specific transfer APIs and network logic.
 
-### Transfer flow
-
-1. A network rebuild discovers compatible storage slots adjacent to each conduit face.
-2. Each slot becomes an `IConnection<T>` with its side's mode, priority, storage adapter, and resource slot.
-3. Per server tick, Import endpoints provide source stacks and Export endpoints are visited in descending priority order.
-4. The source and target adapters simulate the requested amount; the actual extraction and insertion then execute.
-5. Any unexpectedly rejected remainder is reinserted into the source, and an error is logged if the adapter cannot restore it.
-6. Each conduit records moved units. Every 20 game ticks, the host synchronizes the approximate per-second rate for Jade.
-
-`RedstoneMode` and filters remain future work. `priority` currently ranks Export endpoints. `IConduit.tick` is a reserved extension hook; transfer scheduling is owned by `ConduitNetworkManager`.
+Storage adapters and transfer contracts remain in the codebase for future machine-connection work, but are not currently exposed by `WorldNetworkAccess`. `IConduit.tick` is a reserved extension hook.
 
 ## Loader adapters
 
