@@ -29,7 +29,7 @@ minecraft {
 
     runs {
         client {
-            workingDirectory file('runs/client')
+            workingDirectory rootProject.file('run')
             ideaModule "${rootProject.name}.${project.name}.main"
             taskName 'Client'
             mods {
@@ -40,7 +40,7 @@ minecraft {
         }
 
         server {
-            workingDirectory file('runs/server')
+            workingDirectory rootProject.file('run')
             ideaModule "${rootProject.name}.${project.name}.main"
             taskName 'Server'
             mods {
@@ -51,7 +51,7 @@ minecraft {
         }
 
         data {
-            workingDirectory file('runs/data')
+            workingDirectory rootProject.file('run')
             ideaModule "${rootProject.name}.${project.name}.main"
             args '--mod', mod_id, '--all', '--output', file('src/generated/resources/'), '--existing', file('src/main/resources/')
             taskName 'Data'

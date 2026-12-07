@@ -9,6 +9,8 @@
     "LevelMixin"
   ],
   "client": [
+    "ConduitRendererMixin",
+    "ConduitMiningClientMixin"
   ],
   "server": [],
   "injectors": {

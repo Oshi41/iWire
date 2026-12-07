@@ -20,6 +20,7 @@ import o41i.uc.api.kind.EnergyKindConduit;
 import o41i.uc.api.kind.FluidKindConduit;
 import o41i.uc.api.kind.IConduitKind;
 import o41i.uc.api.kind.ItemKindConduit;
+import o41i.uc.api.kind.ExternalConduitKind;
 import o41i.uc.platform.Services;
 
 import java.util.Arrays;
@@ -33,11 +34,13 @@ public class Api {
     public static Holder<IConduitKind<?>> ITEMS;
     public static Holder<IConduitKind<?>> FLUIDS;
     public static Holder<IConduitKind<?>> ENERGY;
+    public static Holder<IConduitKind<?>> HEAT, CHEMICAL, ESSENCE, MANA, AE2, RS;
     public static Holder<Block> CONDUIT;
     public static Holder<BlockEntityType<?>> CONDUIT_BLOCK_ENTITY;
     public static Holder<Item> ITEM_CONDUIT;
     public static Holder<Item> FLUID_CONDUIT;
     public static Holder<Item> ENERGY_CONDUIT;
+    public static Holder<Item> GENERIC_CONDUIT;
     public static Holder<CreativeModeTab> MAIN;
 
     public static synchronized void init() {
@@ -48,14 +51,21 @@ public class Api {
         ITEMS = Services.PLATFORM.register(CONDUIT_TYPES_KEY, id("items"), ItemKindConduit::new);
         FLUIDS = Services.PLATFORM.register(CONDUIT_TYPES_KEY, id("fluids"), FluidKindConduit::new);
         ENERGY = Services.PLATFORM.register(CONDUIT_TYPES_KEY, id("energy"), EnergyKindConduit::new);
+        HEAT = registerExternal("heat", 0xFF9A32);
+        CHEMICAL = registerExternal("chemical", 0xC8D92D);
+        ESSENCE = registerExternal("essence", 0xA454D6);
+        MANA = registerExternal("mana", 0x27C9CE);
+        AE2 = registerExternal("ae2", 0x9467E8);
+        RS = registerExternal("rs", 0xE2EAF4);
 
         CONDUIT = registerBlock("conduit", () -> new MultipartConduitBlock(
-                BlockBehaviour.Properties.of().strength(0.8f).noOcclusion()));
+                BlockBehaviour.Properties.of().strength(0.8f).noOcclusion().dynamicShape()));
         CONDUIT_BLOCK_ENTITY = registerBlockEntity("conduit", ConduitBlockEntity::new, CONDUIT);
 
         ITEM_CONDUIT = registerItem("item_conduit", () -> new ConduitItem(ITEMS.value()));
         FLUID_CONDUIT = registerItem("fluid_conduit", () -> new ConduitItem(FLUIDS.value()));
         ENERGY_CONDUIT = registerItem("energy_conduit", () -> new ConduitItem(ENERGY.value()));
+        GENERIC_CONDUIT = registerItem("generic_conduit", () -> new ConduitItem(null));
 
         MAIN = Services.PLATFORM.register(
                 Registries.CREATIVE_MODE_TAB, id("main"),
@@ -66,9 +76,16 @@ public class Api {
                             output.accept(ITEM_CONDUIT.value());
                             output.accept(FLUID_CONDUIT.value());
                             output.accept(ENERGY_CONDUIT.value());
+                            CONDUIT_TYPES_REGISTRY.keySet().stream().sorted()
+                                    .filter(type -> !type.equals(id("items")) && !type.equals(id("fluids")) && !type.equals(id("energy")))
+                                    .map(ConduitItem::stackFor).forEach(output::accept);
                         })
                         .build());
         initialized = true;
+    }
+
+    private static Holder<IConduitKind<?>> registerExternal(String path, int color) {
+        return Services.PLATFORM.register(CONDUIT_TYPES_KEY, id(path), () -> new ExternalConduitKind(color));
     }
 
     private static ResourceLocation id(String path) {

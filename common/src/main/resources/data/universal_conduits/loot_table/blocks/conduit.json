@@ -3,66 +3,8 @@
   "pools": [
     {
       "rolls": 1,
-      "entries": [
-        {
-          "type": "minecraft:item",
-          "name": "universal_conduits:item_conduit"
-        }
-      ],
-      "conditions": [
-        {
-          "condition": "minecraft:block_state_property",
-          "block": "universal_conduits:conduit",
-          "properties": {
-            "item": "true"
-          }
-        },
-        {
-          "condition": "minecraft:survives_explosion"
-        }
-      ]
-    },
-    {
-      "rolls": 1,
-      "entries": [
-        {
-          "type": "minecraft:item",
-          "name": "universal_conduits:fluid_conduit"
-        }
-      ],
-      "conditions": [
-        {
-          "condition": "minecraft:block_state_property",
-          "block": "universal_conduits:conduit",
-          "properties": {
-            "fluid": "true"
-          }
-        },
-        {
-          "condition": "minecraft:survives_explosion"
-        }
-      ]
-    },
-    {
-      "rolls": 1,
-      "entries": [
-        {
-          "type": "minecraft:item",
-          "name": "universal_conduits:energy_conduit"
-        }
-      ],
-      "conditions": [
-        {
-          "condition": "minecraft:block_state_property",
-          "block": "universal_conduits:conduit",
-          "properties": {
-            "energy": "true"
-          }
-        },
-        {
-          "condition": "minecraft:survives_explosion"
-        }
-      ]
+      "entries": [{"type": "minecraft:dynamic", "name": "universal_conduits:parts"}],
+      "functions": [{"function": "minecraft:explosion_decay"}]
     }
   ]
 }
