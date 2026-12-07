@@ -1,10 +1,14 @@
 package o41i.uc.platform.services;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.material.Fluid;
+import o41i.uc.api.capability.IStorageCap;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -19,6 +23,9 @@ public abstract class IPlatformHelper {
     public abstract boolean isModLoaded(String modID);
 
     public abstract boolean isDevEnvironment();
+
+    public abstract IStorageCap<Fluid> getFluidCap(Level level, BlockPos pos);
+    public abstract IStorageCap<Long> getEnergyCap(Level level, BlockPos pos);
 
     //endregion
 

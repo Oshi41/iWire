@@ -5,10 +5,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import o41i.uc.api.Api;
 import o41i.uc.api.capability.INetworkLevel;
 import o41i.uc.api.conduit.IConduit;
 import o41i.uc.api.conduit.IConduitHost;
-import o41i.uc.api.registries.BlockEntities;
 
 import java.util.Collection;
 import java.util.HashMap;
@@ -19,7 +19,7 @@ public class ConduitBlockEntity extends BlockEntity implements IConduitHost {
     private final Map<ResourceLocation, IConduit> conduits = new HashMap<>();
 
     public ConduitBlockEntity(BlockPos pos, BlockState state) {
-        super(BlockEntities.CONDUIT.value(), pos, state);
+        super(Api.Blocks.CONDUIT_BLOCK_ENTITY.value(), pos, state);
     }
 
     @Override

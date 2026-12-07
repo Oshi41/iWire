@@ -1,11 +1,21 @@
 package o41i.uc.platform;
 
 import net.fabricmc.fabric.api.event.registry.FabricRegistryBuilder;
+import net.fabricmc.fabric.api.transfer.v1.fluid.FluidStorage;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.AABB;
+import o41i.uc.api.capability.IStorageCap;
+import o41i.uc.capability.FabricFluidCap;
 import o41i.uc.platform.services.IPlatformHelper;
 import net.fabricmc.loader.api.FabricLoader;
 
@@ -25,6 +35,22 @@ public class FabricPlatformHelper extends IPlatformHelper {
     @Override
     public boolean isDevEnvironment() {
         return FabricLoader.getInstance().isDevelopmentEnvironment();
+    }
+
+    @Override
+    public IStorageCap<Fluid> getFluidCap(Level level, BlockPos pos) {
+        for (Direction side : Direction.values()) {
+            var storage = FluidStorage.SIDED.find(level, pos, side);
+            if (storage != null) {
+                return new FabricFluidCap(storage);
+            }
+        }
+
+        return null;
+    }
+    @Override
+    public IStorageCap<Long> getEnergyCap(Level level, BlockPos pos) {
+        return null;
     }
 
     @Override

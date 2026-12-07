@@ -5,6 +5,7 @@ import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import o41i.uc.api.capability.IStorageCap;
+import o41i.uc.api.capability.ItemStorageCap;
 import o41i.uc.api.capability.UniStack;
 
 public class ItemKindConduit implements IConduitKind<ItemStack> {
@@ -27,19 +28,6 @@ public class ItemKindConduit implements IConduitKind<ItemStack> {
         if (container == null)
             return null;
 
-        final Container _container = container;
-        return new IStorageCap<>() {
-
-            @Override
-            public int getSlotsCount() {
-                return _container.getContainerSize();
-            }
-
-            @Override
-            public UniStack<ItemStack> getStack(int slot) {
-                var stack = _container.getItem(slot);
-                return new UniStack<>(stack, x -> (long) x.getCount(), ItemStack::isEmpty);
-            }
-        };
+        return new ItemStorageCap(container);
     }
 }
