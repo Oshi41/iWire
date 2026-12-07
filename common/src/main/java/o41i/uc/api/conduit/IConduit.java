@@ -3,11 +3,10 @@ package o41i.uc.api.conduit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import o41i.uc.api.network.IConduitNetwork;
-
-import java.util.logging.Level;
 
 public abstract class IConduit {
     public abstract Level getLevel();
