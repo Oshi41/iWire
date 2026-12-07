@@ -11,6 +11,7 @@
   "item.universal_conduits.mana_conduit": "Mana Conduit",
   "item.universal_conduits.ae2_conduit": "ME (AE2) Conduit",
   "item.universal_conduits.rs_conduit": "Refined Storage Conduit",
+  "config.jade.plugin_universal_conduits.conduit_types": "Conduit Types",
   "conduit_kind.universal_conduits.items": "Item Conduit",
   "conduit_kind.universal_conduits.fluids": "Fluid Conduit",
   "conduit_kind.universal_conduits.energy": "Energy Conduit",

@@ -56,12 +56,12 @@ public class Api {
         ITEMS = Services.PLATFORM.register(CONDUIT_TYPES_KEY, id("items"), ItemKindConduit::new);
         FLUIDS = Services.PLATFORM.register(CONDUIT_TYPES_KEY, id("fluids"), FluidKindConduit::new);
         ENERGY = Services.PLATFORM.register(CONDUIT_TYPES_KEY, id("energy"), EnergyKindConduit::new);
-        HEAT = registerExternal("heat", 0xFF961F);
-        CHEMICAL = registerExternal("chemical", 0xD5D927);
-        ESSENCE = registerExternal("essence", 0xA45DE2);
-        MANA = registerExternal("mana", 0x18C9C1);
-        AE2 = registerExternal("ae2", 0x3549BD);
-        RS = registerExternal("rs", 0xF0F0F0);
+        HEAT = registerExternal("heat", 0xFF961F, Constants.MEKANISM_ID);
+        CHEMICAL = registerExternal("chemical", 0xD5D927, Constants.MEKANISM_ID);
+        ESSENCE = registerExternal("essence", 0xA45DE2, Constants.THAUM_ID);
+        MANA = registerExternal("mana", 0x18C9C1, Constants.BOTANIA_ID);
+        AE2 = registerExternal("ae2", 0x3549BD, Constants.AE2_ID);
+        RS = registerExternal("rs", 0xF0F0F0, Constants.RS_ID);
 
         CONDUIT = registerBlock("conduit", () -> new MultipartConduitBlock(
                 BlockBehaviour.Properties.of().strength(0.8f).noOcclusion().dynamicShape()));
@@ -70,12 +70,12 @@ public class Api {
         ITEM_CONDUIT = registerItem("item_conduit", () -> new ConduitItem(ITEMS.value()));
         FLUID_CONDUIT = registerItem("fluid_conduit", () -> new ConduitItem(FLUIDS.value()));
         ENERGY_CONDUIT = registerItem("energy_conduit", () -> new ConduitItem(ENERGY.value()));
-        HEAT_CONDUIT = registerItem("heat_conduit", () -> new ConduitItem(HEAT.value()));
-        CHEMICAL_CONDUIT = registerItem("chemical_conduit", () -> new ConduitItem(CHEMICAL.value()));
-        ESSENCE_CONDUIT = registerItem("essence_conduit", () -> new ConduitItem(ESSENCE.value()));
-        MANA_CONDUIT = registerItem("mana_conduit", () -> new ConduitItem(MANA.value()));
-        AE2_CONDUIT = registerItem("ae2_conduit", () -> new ConduitItem(AE2.value()));
-        RS_CONDUIT = registerItem("rs_conduit", () -> new ConduitItem(RS.value()));
+        if (HEAT != null) HEAT_CONDUIT = registerItem("heat_conduit", () -> new ConduitItem(HEAT.value()));
+        if (CHEMICAL != null) CHEMICAL_CONDUIT = registerItem("chemical_conduit", () -> new ConduitItem(CHEMICAL.value()));
+        if (ESSENCE != null) ESSENCE_CONDUIT = registerItem("essence_conduit", () -> new ConduitItem(ESSENCE.value()));
+        if (MANA != null) MANA_CONDUIT = registerItem("mana_conduit", () -> new ConduitItem(MANA.value()));
+        if (AE2 != null) AE2_CONDUIT = registerItem("ae2_conduit", () -> new ConduitItem(AE2.value()));
+        if (RS != null) RS_CONDUIT = registerItem("rs_conduit", () -> new ConduitItem(RS.value()));
 
         MAIN = Services.PLATFORM.register(
                 Registries.CREATIVE_MODE_TAB, id("main"),
@@ -94,7 +94,8 @@ public class Api {
         initialized = true;
     }
 
-    private static Holder<IConduitKind<?>> registerExternal(String path, int color) {
+    private static Holder<IConduitKind<?>> registerExternal(String path, int color, String requiredMod) {
+        if (!Services.PLATFORM.isModLoaded(requiredMod)) return null;
         return Services.PLATFORM.register(CONDUIT_TYPES_KEY, id(path), () -> new ExternalConduitKind(color));
     }
 
