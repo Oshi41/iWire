@@ -29,9 +29,7 @@ public final class ConduitLayout {
         // Missing types are still selectable; reserve lanes after the registered entries.
         ordered.addAll(missing);
         double cell = 1.0 / Math.max(1, all.size());
-        int count = installed.size();
-        double preferredHalf = count <= 3 ? 3.0 / 16.0 : count <= 7 ? 3.0 / 32.0 : 1.0 / 16.0;
-        double half = Math.min(preferredHalf, cell * 0.45);
+        double half = Math.min(3.0 / 32.0, cell * 0.32);
         var result = new LinkedHashMap<ResourceLocation, List<AABB>>();
         for (int i = 0; i < ordered.size(); i++) {
             var id = ordered.get(i);
