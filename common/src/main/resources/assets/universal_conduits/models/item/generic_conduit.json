@@ -1,4 +1,0 @@
-{
-  "parent": "minecraft:item/generated",
-  "textures": {"layer0": "universal_conduits:item/item_conduit"}
-}

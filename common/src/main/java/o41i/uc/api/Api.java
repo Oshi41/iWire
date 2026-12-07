@@ -40,7 +40,12 @@ public class Api {
     public static Holder<Item> ITEM_CONDUIT;
     public static Holder<Item> FLUID_CONDUIT;
     public static Holder<Item> ENERGY_CONDUIT;
-    public static Holder<Item> GENERIC_CONDUIT;
+    public static Holder<Item> HEAT_CONDUIT;
+    public static Holder<Item> CHEMICAL_CONDUIT;
+    public static Holder<Item> ESSENCE_CONDUIT;
+    public static Holder<Item> MANA_CONDUIT;
+    public static Holder<Item> AE2_CONDUIT;
+    public static Holder<Item> RS_CONDUIT;
     public static Holder<CreativeModeTab> MAIN;
 
     public static synchronized void init() {
@@ -65,7 +70,12 @@ public class Api {
         ITEM_CONDUIT = registerItem("item_conduit", () -> new ConduitItem(ITEMS.value()));
         FLUID_CONDUIT = registerItem("fluid_conduit", () -> new ConduitItem(FLUIDS.value()));
         ENERGY_CONDUIT = registerItem("energy_conduit", () -> new ConduitItem(ENERGY.value()));
-        GENERIC_CONDUIT = registerItem("generic_conduit", () -> new ConduitItem(null));
+        HEAT_CONDUIT = registerItem("heat_conduit", () -> new ConduitItem(HEAT.value()));
+        CHEMICAL_CONDUIT = registerItem("chemical_conduit", () -> new ConduitItem(CHEMICAL.value()));
+        ESSENCE_CONDUIT = registerItem("essence_conduit", () -> new ConduitItem(ESSENCE.value()));
+        MANA_CONDUIT = registerItem("mana_conduit", () -> new ConduitItem(MANA.value()));
+        AE2_CONDUIT = registerItem("ae2_conduit", () -> new ConduitItem(AE2.value()));
+        RS_CONDUIT = registerItem("rs_conduit", () -> new ConduitItem(RS.value()));
 
         MAIN = Services.PLATFORM.register(
                 Registries.CREATIVE_MODE_TAB, id("main"),

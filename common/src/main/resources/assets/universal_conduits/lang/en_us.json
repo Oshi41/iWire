@@ -5,11 +5,10 @@
   "item.universal_conduits.item_conduit": "Item Conduit",
   "item.universal_conduits.fluid_conduit": "Fluid Conduit",
   "item.universal_conduits.energy_conduit": "Energy Conduit",
-  "item.universal_conduits.generic_conduit": "Generic Conduit",
-  "conduit_kind.universal_conduits.heat": "Heat Conduit",
-  "conduit_kind.universal_conduits.chemical": "Chemical Conduit",
-  "conduit_kind.universal_conduits.essence": "Essence Conduit",
-  "conduit_kind.universal_conduits.mana": "Mana Conduit",
-  "conduit_kind.universal_conduits.ae2": "ME (AE2) Conduit",
-  "conduit_kind.universal_conduits.rs": "Refined Storage Conduit"
+  "item.universal_conduits.heat_conduit": "Heat Conduit",
+  "item.universal_conduits.chemical_conduit": "Chemical Conduit",
+  "item.universal_conduits.essence_conduit": "Essence Conduit",
+  "item.universal_conduits.mana_conduit": "Mana Conduit",
+  "item.universal_conduits.ae2_conduit": "ME (AE2) Conduit",
+  "item.universal_conduits.rs_conduit": "Refined Storage Conduit"
 }

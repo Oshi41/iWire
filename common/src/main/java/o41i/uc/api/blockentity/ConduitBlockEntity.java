@@ -13,9 +13,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import o41i.uc.Constants;
 import o41i.uc.api.Api;
-import o41i.uc.api.block.MultipartConduitBlock;
 import o41i.uc.api.capability.INetworkLevel;
 import o41i.uc.api.conduit.*;
 
@@ -28,35 +26,18 @@ import java.util.Set;
 public class ConduitBlockEntity extends BlockEntity implements IConduitHost {
     private final Map<ResourceLocation, IConduit> conduits = new LinkedHashMap<>();
     private boolean initialNetworkScan = true;
-    private boolean legacyRead;
 
     public ConduitBlockEntity(BlockPos pos, BlockState state) {
         super(Api.CONDUIT_BLOCK_ENTITY.value(), pos, state);
     }
 
-    private void readLegacyState() {
-        if (legacyRead) return;
-        legacyRead = true;
-        var state = getBlockState();
-        if (state.getValue(MultipartConduitBlock.ITEM)) addLegacy("items");
-        if (state.getValue(MultipartConduitBlock.FLUID)) addLegacy("fluids");
-        if (state.getValue(MultipartConduitBlock.ENERGY)) addLegacy("energy");
-    }
-
-    private void addLegacy(String path) {
-        var id = ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, path);
-        conduits.computeIfAbsent(id, key -> new ConduitPart(this, key));
-    }
-
     public Set<ResourceLocation> types() {
-        readLegacyState();
         return Set.copyOf(conduits.keySet());
     }
 
     public boolean contains(ResourceLocation type) { return types().contains(type); }
 
     @Override public Collection<IConduit> getConduits() {
-        readLegacyState();
         return List.copyOf(conduits.values());
     }
 
@@ -65,7 +46,6 @@ public class ConduitBlockEntity extends BlockEntity implements IConduitHost {
     }
 
     public boolean addConduit(IConduit conduit) {
-        readLegacyState();
         var type = conduit.conduitType();
         if (!(level instanceof ServerLevel) || isRemoved() || type == null
                 || !Api.CONDUIT_TYPES_REGISTRY.containsKey(type)
@@ -80,7 +60,6 @@ public class ConduitBlockEntity extends BlockEntity implements IConduitHost {
 
     /** The caller is responsible for returning the removed part's item. */
     public boolean removePart(ResourceLocation type) {
-        readLegacyState();
         if (!(level instanceof ServerLevel) || isRemoved()) return false;
         var removed = conduits.remove(type);
         if (removed == null) return false;
@@ -97,15 +76,10 @@ public class ConduitBlockEntity extends BlockEntity implements IConduitHost {
         setChanged();
         notifyNetwork();
         if (level != null) {
-            // Legacy properties are migration inputs only; NBT is authoritative.
             var state = getBlockState();
-            var next = state.setValue(MultipartConduitBlock.ITEM, false)
-                    .setValue(MultipartConduitBlock.FLUID, false)
-                    .setValue(MultipartConduitBlock.ENERGY, false);
-            if (next != state) level.setBlock(worldPosition, next, Block.UPDATE_ALL);
-            level.sendBlockUpdated(worldPosition, next, next, Block.UPDATE_ALL);
+            level.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_ALL);
             // Neighbor arms depend on the presence of this exact type.
-            level.updateNeighborsAt(worldPosition, next.getBlock());
+            level.updateNeighborsAt(worldPosition, state.getBlock());
         }
     }
 
@@ -118,7 +92,6 @@ public class ConduitBlockEntity extends BlockEntity implements IConduitHost {
     public static void serverTick(Level level, BlockPos pos, BlockState state, ConduitBlockEntity host) {
         if (host.initialNetworkScan) {
             host.initialNetworkScan = false;
-            host.readLegacyState();
             host.changed();
         }
     }
@@ -136,7 +109,6 @@ public class ConduitBlockEntity extends BlockEntity implements IConduitHost {
 
     @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        readLegacyState();
         var parts = new ListTag();
         for (var conduit : conduits.values()) {
             var entry = new CompoundTag();
@@ -154,8 +126,7 @@ public class ConduitBlockEntity extends BlockEntity implements IConduitHost {
         super.loadAdditional(tag, registries);
         for (var conduit : conduits.values()) conduit.network = null;
         conduits.clear();
-        legacyRead = tag.contains("parts", Tag.TAG_LIST);
-        if (legacyRead) {
+        if (tag.contains("parts", Tag.TAG_LIST)) {
             for (Tag value : tag.getList("parts", Tag.TAG_COMPOUND)) {
                 var entry = (CompoundTag) value;
                 var id = ResourceLocation.tryParse(entry.getString("type"));
@@ -168,7 +139,7 @@ public class ConduitBlockEntity extends BlockEntity implements IConduitHost {
                 part.priority = entry.getInt("priority");
                 conduits.put(id, part);
             }
-        } else readLegacyState();
+        }
         initialNetworkScan = true;
     }
 

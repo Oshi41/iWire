@@ -1,15 +1,12 @@
 package o41i.uc.api.item;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.state.BlockState;
@@ -22,11 +19,9 @@ import org.jetbrains.annotations.Nullable;
 import java.util.HashSet;
 
 public final class ConduitItem extends BlockItem {
-    // Null means the generic item carries a registry ID in CUSTOM_DATA.
-    @Nullable public final IConduitKind<?> kind;
-    private static final String TYPE = "conduit_type";
+    public final IConduitKind<?> kind;
 
-    public ConduitItem(@Nullable IConduitKind<?> kind) {
+    public ConduitItem(IConduitKind<?> kind) {
         super(Api.CONDUIT.value(), new Item.Properties().stacksTo(64));
         this.kind = kind;
     }
@@ -34,30 +29,16 @@ public final class ConduitItem extends BlockItem {
     @Override public String getDescriptionId() { return getOrCreateDescriptionId(); }
 
     public @Nullable ResourceLocation type(ItemStack stack) {
-        if (kind != null) return Api.CONDUIT_TYPES_REGISTRY.getKey(kind);
-        var data = stack.get(DataComponents.CUSTOM_DATA);
-        return data == null ? null : ResourceLocation.tryParse(data.copyTag().getString(TYPE));
+        return Api.CONDUIT_TYPES_REGISTRY.getKey(kind);
     }
 
     public static ItemStack stackFor(ResourceLocation type) {
-        for (var holder : java.util.List.of(Api.ITEM_CONDUIT, Api.FLUID_CONDUIT, Api.ENERGY_CONDUIT)) {
-            if (holder.value() instanceof ConduitItem item && type.equals(item.type(ItemStack.EMPTY))) {
+        for (Item registered : BuiltInRegistries.ITEM) {
+            if (registered instanceof ConduitItem item && type.equals(item.type(ItemStack.EMPTY))) {
                 return new ItemStack(item);
             }
         }
-        var stack = new ItemStack(Api.GENERIC_CONDUIT.value());
-        var data = new CompoundTag();
-        data.putString(TYPE, type.toString());
-        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(data));
-        return stack;
-    }
-
-    @Override public Component getName(ItemStack stack) {
-        if (kind != null) return super.getName(stack);
-        var type = type(stack);
-        return type == null ? super.getName(stack) : Component.translatableWithFallback(
-                "conduit_kind." + type.getNamespace() + "." + type.getPath().replace('/', '.'),
-                type.toString() + " Conduit");
+        throw new IllegalStateException("No conduit item is registered for conduit type " + type);
     }
 
     @Override public InteractionResult useOn(UseOnContext context) {
