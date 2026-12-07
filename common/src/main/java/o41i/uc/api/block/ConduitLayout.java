@@ -8,6 +8,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import o41i.uc.Constants;
 import o41i.uc.api.Api;
@@ -80,18 +81,87 @@ public final class ConduitLayout {
         double v(Direction side) { return side.getAxis() == Direction.Axis.Z ? y : z; }
     }
 
-    public static Geometry geometry(BlockGetter level, BlockPos pos, Collection<ResourceLocation> installed) {
+    // One entry per live host; weak keys ensure unloaded chunks and worlds are not retained.
+    // Values contain only immutable IDs, modes and local geometry, never world/host references.
+    private static final Map<ConduitBlockEntity, LayoutCache> CACHES = new WeakHashMap<>();
+
+    private record PortKey(ResourceLocation type, Direction side) {}
+
+    record Snapshot(Set<ResourceLocation> registered, Set<ResourceLocation> installed,
+                    Map<PortKey, Connection> links) {
+        Snapshot {
+            registered = Set.copyOf(registered);
+            installed = Set.copyOf(installed);
+            links = Map.copyOf(links);
+        }
+
+        boolean sameTopology(Snapshot other) {
+            if (!registered.equals(other.registered) || !installed.equals(other.installed)
+                    || !links.keySet().equals(other.links.keySet())) return false;
+            for (var entry : links.entrySet()) {
+                if (entry.getValue().link() != other.links.get(entry.getKey()).link()) return false;
+            }
+            return true;
+        }
+    }
+
+    static Snapshot snapshot(Collection<ResourceLocation> registered, Collection<ResourceLocation> installed,
+                             Connections connections) {
+        var links = new HashMap<PortKey, Connection>();
+        for (var type : installed) {
+            if (!registered.contains(type)) continue;
+            for (Direction side : Direction.values()) {
+                var connection = connections.get(type, side);
+                if (connection.link() != Link.NONE) links.put(new PortKey(type, side), connection);
+            }
+        }
+        return new Snapshot(Set.copyOf(registered), Set.copyOf(installed), links);
+    }
+
+    static final class LayoutCache {
+        private Snapshot current;
+        private Geometry geometry;
+        private VoxelShape shape;
+
+        private void refresh(Snapshot next) {
+            if (next.equals(current)) return;
+            if (current == null || !next.sameTopology(current)) shape = null;
+            geometry = build(next.registered(), next.installed(), (type, side) ->
+                    next.links().getOrDefault(new PortKey(type, side), Connection.NONE));
+            current = next;
+        }
+
+        synchronized Geometry geometry(Snapshot next) {
+            refresh(next);
+            return geometry;
+        }
+
+        synchronized VoxelShape shape(Snapshot next) {
+            refresh(next);
+            if (shape == null) shape = ConduitLayout.shape(geometry);
+            return shape;
+        }
+    }
+
+    private record Query(LayoutCache cache, Snapshot snapshot) {}
+
+    private static Query query(BlockGetter level, BlockPos pos, Collection<ResourceLocation> installed) {
         var registered = Api.CONDUIT_TYPES_REGISTRY == null
                 ? Set.<ResourceLocation>of() : Api.CONDUIT_TYPES_REGISTRY.keySet();
+        ConduitBlockEntity host = level != null && level.getBlockEntity(pos) instanceof ConduitBlockEntity entity
+                ? entity : null;
+        LayoutCache cache;
+        if (host == null) cache = new LayoutCache();
+        else synchronized (CACHES) {
+            cache = CACHES.computeIfAbsent(host, ignored -> new LayoutCache());
+        }
         if (level == null || installed.isEmpty() || Collections.disjoint(registered, installed)) {
-            return build(registered, installed, (type, side) -> Connection.NONE);
+            return new Query(cache, snapshot(registered, installed, (type, side) -> Connection.NONE));
         }
         var modes = new HashMap<ResourceLocation, IConduit>();
-        if (level.getBlockEntity(pos) instanceof ConduitBlockEntity host) {
+        if (host != null) {
             for (var conduit : host.getConduits()) modes.put(conduit.conduitType(), conduit);
         }
-        // Sample each loaded neighbor once, rather than doing six world lookups per
-        // installed type on every render and shape query. Never load a remote chunk.
         var loaded = EnumSet.noneOf(Direction.class);
         var conduitNeighbors = new EnumMap<Direction, Set<ResourceLocation>>(Direction.class);
         for (Direction side : Direction.values()) {
@@ -102,13 +172,19 @@ public final class ConduitLayout {
                 conduitNeighbors.put(side, other.types());
             }
         }
-        return build(registered, installed, (type, side) -> {
-            // Capability probing belongs to the server's network manager, not rendering.
+        // Sample actual state, rather than relying on neighbor-update callbacks: this
+        // also invalidates after chunk load/unload, packet updates, and mode changes.
+        return new Query(cache, snapshot(registered, installed, (type, side) -> {
             var conduit = modes.get(type);
             return resolveConnection(loaded.contains(side), conduitNeighbors.get(side), type,
                     conduit != null && conduit.connectionAvailable(side),
                     conduit == null ? ConnectionMode.NONE : conduit.connectionMode(side));
-        });
+        }));
+    }
+
+    public static Geometry geometry(BlockGetter level, BlockPos pos, Collection<ResourceLocation> installed) {
+        var query = query(level, pos, installed);
+        return query.cache().geometry(query.snapshot());
     }
 
     /** Null neighboringTypes means the loaded neighbor is not a conduit cluster.
@@ -275,22 +351,33 @@ public final class ConduitLayout {
     }
 
     public static VoxelShape shape(BlockGetter level, BlockPos pos, Collection<ResourceLocation> installed) {
-        return shape(geometry(level, pos, installed));
+        var query = query(level, pos, installed);
+        return query.cache().shape(query.snapshot());
     }
 
     static VoxelShape shape(Geometry geometry) {
-        VoxelShape shape = Shapes.empty();
+        var solids = new ArrayList<VoxelShape>();
         for (var parts : geometry.pipes().values())
-            for (AABB box : parts) shape = Shapes.or(shape, Shapes.create(box));
+            for (AABB box : parts) solids.add(Shapes.create(box));
         for (Connector connector : geometry.connectors()) {
-            for (AABB box : connector.housing()) shape = Shapes.or(shape, Shapes.create(box));
+            for (AABB box : connector.housing()) solids.add(Shapes.create(box));
             for (Port port : connector.ports()) {
-                shape = Shapes.or(shape, Shapes.create(port.socket()));
-                shape = Shapes.or(shape, Shapes.create(port.collar()));
-                for (AABB box : port.supports()) shape = Shapes.or(shape, Shapes.create(box));
+                solids.add(Shapes.create(port.socket()));
+                solids.add(Shapes.create(port.collar()));
+                for (AABB box : port.supports()) solids.add(Shapes.create(box));
             }
         }
-        return shape;
+        // Shapes.or optimizes the entire accumulated voxel grid on every call.
+        // Merge in a balanced tree without repeatedly optimizing intermediate grids.
+        // The exact union is retained; no full-block approximation or lost hitboxes.
+        return union(solids, 0, solids.size());
+    }
+
+    private static VoxelShape union(List<VoxelShape> shapes, int from, int to) {
+        if (from == to) return Shapes.empty();
+        if (to - from == 1) return shapes.get(from);
+        int mid = (from + to) >>> 1;
+        return Shapes.joinUnoptimized(union(shapes, from, mid), union(shapes, mid, to), BooleanOp.OR);
     }
 
     public static Selection select(BlockGetter level, BlockPos pos, Collection<ResourceLocation> installed, Vec3 local) {
