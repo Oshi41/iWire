@@ -26,43 +26,30 @@ import java.util.List;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
-
 public class NeoForgePlatformHelper extends IPlatformHelper {
     private final List<Function<RegisterEvent, Boolean>> handlers = new ArrayList<>();
 
     @Override
-    public String platform() {
-        return "NeoForge";
-    }
+    public String platform() { return "NeoForge"; }
 
     @Override
-    public boolean isModLoaded(String modID) {
-        return ModList.get().isLoaded(modID);
-    }
+    public boolean isModLoaded(String modID) { return ModList.get().isLoaded(modID); }
 
     @Override
-    public boolean isDevEnvironment() {
-        return !FMLLoader.isProduction();
-    }
+    public boolean isDevEnvironment() { return !FMLLoader.isProduction(); }
 
     @Override
     public IStorageCap<Fluid> getFluidCap(Level level, BlockPos pos) {
         for (Direction side : Direction.values()) {
             var cap = level.getCapability(Capabilities.FluidHandler.BLOCK, pos, side);
-            if (cap != null) {
-                return new ForgeFluidCap(cap);
-            }
+            if (cap != null) return new ForgeFluidCap(cap);
         }
-
         for (Entity entity : level.getEntities((Entity) null, new AABB(pos), EntitySelector.ENTITY_STILL_ALIVE)) {
             for (Direction side : Direction.values()) {
                 var cap = entity.getCapability(Capabilities.FluidHandler.ENTITY, side);
-                if (cap != null) {
-                    return new ForgeFluidCap(cap);
-                }
+                if (cap != null) return new ForgeFluidCap(cap);
             }
         }
-
         return null;
     }
 
@@ -70,27 +57,19 @@ public class NeoForgePlatformHelper extends IPlatformHelper {
     public IStorageCap<Long> getEnergyCap(Level level, BlockPos pos) {
         for (Direction side : Direction.values()) {
             var cap = level.getCapability(Capabilities.EnergyStorage.BLOCK, pos, side);
-            if (cap != null) {
-                return new ForgeEnergyCap(cap);
-            }
+            if (cap != null) return new ForgeEnergyCap(cap);
         }
-
         for (Entity entity : level.getEntities((Entity) null, new AABB(pos), EntitySelector.ENTITY_STILL_ALIVE)) {
             for (Direction side : Direction.values()) {
                 var cap = entity.getCapability(Capabilities.EnergyStorage.ENTITY, side);
-                if (cap != null) {
-                    return new ForgeEnergyCap(cap);
-                }
+                if (cap != null) return new ForgeEnergyCap(cap);
             }
         }
-
         return null;
     }
 
     @Override
-    public CreativeModeTab.Builder creativeTabBuilder() {
-        return CreativeModeTab.builder();
-    }
+    public CreativeModeTab.Builder creativeTabBuilder() { return CreativeModeTab.builder(); }
 
     @Override
     protected <T> Registry<T> createRegistry(ResourceKey<Registry<T>> id) {
@@ -98,24 +77,19 @@ public class NeoForgePlatformHelper extends IPlatformHelper {
     }
 
     @Override
-    protected <T, V extends T> Holder<T> registerVanilla(ResourceKey<Registry<T>> registry, ResourceLocation id, Supplier<V> factory) {
-        var item = factory.get();
-        var deferred = DeferredHolder.create(registry, id);
-
-        this.handlers.add(e -> {
-            if (!e.getRegistryKey().equals(registry))
-                return false;
-
-            e.register(registry, id, () -> item);
+    protected <T, V extends T> Holder<T> registerVanilla(ResourceKey<Registry<T>> registry,
+                                                        ResourceLocation id, Supplier<V> factory) {
+        DeferredHolder<T, T> deferred = DeferredHolder.create(registry, id);
+        this.handlers.add(event -> {
+            if (!event.getRegistryKey().equals(registry)) return false;
+            event.register(registry, id, factory::get);
             return true;
         });
-
         return deferred;
     }
 
-
     @SubscribeEvent
-    public void onRegisterEvent(RegisterEvent e) {
-        this.handlers.removeIf(x -> x.apply(e));
+    public void onRegisterEvent(RegisterEvent event) {
+        this.handlers.removeIf(handler -> handler.apply(event));
     }
 }

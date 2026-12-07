@@ -1,0 +1,35 @@
+{
+  "type": "forge:conditional",
+  "recipes": [
+    {
+      "conditions": [
+        {
+          "type": "forge:item_exists",
+          "item": "enderio:conductive_alloy_ingot"
+        }
+      ],
+      "recipe": {
+        "type": "minecraft:crafting_shaped",
+        "category": "redstone",
+        "group": "universal_conduits:energy_conduit",
+        "pattern": [
+          "CCC",
+          "III",
+          "CCC"
+        ],
+        "key": {
+          "C": {
+            "item": "minecraft:copper_ingot"
+          },
+          "I": {
+            "item": "enderio:conductive_alloy_ingot"
+          }
+        },
+        "result": {
+          "id": "universal_conduits:energy_conduit",
+          "count": 8
+        }
+      }
+    }
+  ]
+}

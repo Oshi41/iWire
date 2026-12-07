@@ -1,0 +1,28 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:item_exists",
+      "item": "mekanism:basic_mechanical_pipe"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "group": "universal_conduits:fluid_conduit",
+  "pattern": [
+    "CCC",
+    "III",
+    "CCC"
+  ],
+  "key": {
+    "C": {
+      "item": "minecraft:copper_ingot"
+    },
+    "I": {
+      "item": "mekanism:basic_mechanical_pipe"
+    }
+  },
+  "result": {
+    "id": "universal_conduits:fluid_conduit",
+    "count": 8
+  }
+}

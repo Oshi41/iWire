@@ -8,11 +8,11 @@
     "${mod_author}"
   ],
   "contact": {
-    "homepage": "https://fabricmc.net/",
-    "sources": "https://github.com/FabricMC/fabric-example-mod"
+    "homepage": "https://github.com/Oshi41/universal_conduits",
+    "sources": "https://github.com/Oshi41/universal_conduits"
   },
   "license": "${license}",
-  "icon": "${mod_id}.png",
+  "icon": "assets/universal_conduits/textures/item/item_conduit.png",
   "environment": "*",
   "entrypoints": {
     "main": [
@@ -28,8 +28,5 @@
     "fabric-api": "*",
     "minecraft": "${minecraft_version}",
     "java": ">=${java_version}"
-  },
-  "suggests": {
-    "another-mod": "*"
   }
 }
