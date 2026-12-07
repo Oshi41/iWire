@@ -9,7 +9,7 @@ Universal Conduits combines multiple resource-type lanes in one block for Minecr
 ## Highlights
 
 - **Compact:** Mix multiple conduit types in the same block and disconnect individual conduit links.
-- **Consistent:** Every conduit has the same 1-pixel diameter and keeps its assigned lane, regardless of neighboring conduits.
+- **Consistent:** Every conduit has the same 1.6-pixel diameter and keeps its assigned lane, regardless of neighboring conduits.
 - **Multiloader:** Shared implementation for Fabric, Forge, and NeoForge.
 - **Extensible:** Registry-based conduit kinds and loader-specific storage adapters.
 
@@ -34,7 +34,7 @@ Each conduit kind maintains an independent network. Matching lanes connect autom
 
 Place or add different conduit items to the same Multipart Conduit block to build dense, organized transfer clusters.
 
-Built-in lane positions are fixed in the nine-by-nine slot grid. The table shows each lane's `(x, y, z)` slot index; its pixel center on each axis is `2 + (index + 0.5) * 12 / 9`:
+Built-in lane positions are fixed in the nine-by-nine slot grid. The table shows each lane's `(x, y, z)` slot index; its pixel center on each axis is `0.96 + index * 1.76`. This spreads the lanes across the block while keeping 0.16 pixels of clearance between adjacent 1.6-pixel conduits:
 
 | Conduit | Center |
 | --- | --- |

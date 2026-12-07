@@ -105,17 +105,14 @@ class ConduitLayoutCacheTest {
         assertFalse(cache.shape(full).isEmpty());
     }
 
-    @Test void denseShapeIncludesEveryPortAndArm() {
+    @Test void denseShapeIncludesEveryConnectedConduitRun() {
         var cache = new LayoutCache();
-        var state = snapshot(TYPES, TYPES, (t, d) -> IMPORT);
+        var state = snapshot(TYPES, TYPES, (t, d) -> Connection.CONDUIT);
         var geometry = cache.geometry(state);
         var boxes = cache.shape(state).toAabbs();
         for (var parts : geometry.pipes().values()) for (var part : parts)
             assertTrue(boxes.stream().anyMatch(b -> b.contains(part.getCenter())));
-        for (var c : geometry.connectors()) for (var port : c.ports()) {
-            assertTrue(boxes.stream().anyMatch(b -> b.contains(port.collar().getCenter())));
-            assertEquals(new Selection(port.type(), c.side()), select(geometry, port.collar().getCenter()));
-        }
+        assertTrue(geometry.connectors().isEmpty());
         assertTrue(boxes.stream().noneMatch(b -> b.contains(new Vec3(.001,.001,.001))));
     }
 }

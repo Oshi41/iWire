@@ -4,9 +4,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import o41i.uc.Constants;
+import o41i.uc.api.Api;
 import o41i.uc.api.block.ConduitLayout;
 import o41i.uc.api.blockentity.ConduitBlockEntity;
-import o41i.uc.api.conduit.IConduit;
 import snownee.jade.api.BlockAccessor;
 import snownee.jade.api.IBlockComponentProvider;
 import snownee.jade.api.ITooltip;
@@ -23,10 +23,8 @@ enum ConduitTypeProvider implements IBlockComponentProvider {
         var selection = ConduitLayout.select(accessor.getLevel(), pos, host.types(),
                 hit.getLocation().subtract(pos.getX(), pos.getY(), pos.getZ()));
         if (selection == null) return;
-        IConduit conduit = host.getConduits().stream()
-                .filter(part -> part.conduitType().equals(selection.type()))
-                .findFirst().orElse(null);
-        if (conduit == null) return;
+        var kind = Api.CONDUIT_TYPES_REGISTRY.get(selection.type());
+        if (kind == null) return;
         tooltip.add(Component.translatableWithFallback(
                 "conduit_kind." + selection.type().getNamespace() + "."
                         + selection.type().getPath().replace('/', '.'),
@@ -34,14 +32,12 @@ enum ConduitTypeProvider implements IBlockComponentProvider {
         for (Direction direction : Direction.values()) {
             var neighborPos = pos.relative(direction);
             if (!accessor.getLevel().hasChunkAt(neighborPos)
-                    || !(accessor.getLevel().getBlockEntity(neighborPos) instanceof ConduitBlockEntity neighbor)
-                    || !neighbor.contains(selection.type())) continue;
+                    || accessor.getLevel().getBlockEntity(neighborPos) instanceof ConduitBlockEntity
+                    || kind.createFrom(accessor.getLevel(), neighborPos, direction.getOpposite()) == null) continue;
             tooltip.add(Component.translatable(
-                    "tooltip.universal_conduits.conduit_link",
+                    "tooltip.universal_conduits.external_inventory",
                     Component.translatable("direction.universal_conduits." + direction.getName()),
-                    Component.translatable(conduit.connectionDisconnected(direction)
-                            ? "connection_status.universal_conduits.disconnected"
-                            : "connection_status.universal_conduits.connected")));
+                    accessor.getLevel().getBlockState(neighborPos).getBlock().getName()));
         }
     }
 

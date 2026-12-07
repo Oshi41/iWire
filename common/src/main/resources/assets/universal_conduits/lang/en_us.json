@@ -14,7 +14,7 @@
   "item.universal_conduits.rs_conduit": "Refined Storage Conduit",
   "config.jade.plugin_universal_conduits.conduit_types": "Conduit",
   "message.universal_conduits.conduit_connection": "%s conduit connection %s",
-  "tooltip.universal_conduits.conduit_link": "%s %s",
+  "tooltip.universal_conduits.external_inventory": "%s: %s",
   "connection_status.universal_conduits.connected": "connected",
   "connection_status.universal_conduits.disconnected": "disconnected",
   "direction.universal_conduits.down": "D",

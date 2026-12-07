@@ -123,34 +123,6 @@ class ConduitLayoutTest {
         }
     }
 
-    @Test void all512TypeSubsetsOnAllSixFacesKeepFixedHousingOrderedPortsAndCorrectTier() {
-        for (Direction side : Direction.values()) {
-            var full = onFace(TYPES, side, IMPORT);
-            var fullConnector = connector(full, side);
-            for (int mask = 0; mask < (1 << TYPES.size()); mask++) {
-                var installed = new ArrayList<ResourceLocation>();
-                for (int i = 0; i < TYPES.size(); i++) if ((mask & (1 << i)) != 0) installed.add(TYPES.get(i));
-                var geometry = onFace(installed, side, IMPORT);
-                assertEquals(installed, new ArrayList<>(geometry.pipes().keySet()));
-                if (installed.isEmpty()) {
-                    assertTrue(geometry.connectors().isEmpty());
-                    continue;
-                }
-                var current = connector(geometry, side);
-                assertEquals(fullConnector.housing(), current.housing());
-                assertEquals(installed, current.ports().stream().map(Port::type).toList());
-                for (var id : installed) {
-                    AABB hub = geometry.pipes().get(id).getFirst();
-                    assertEquals(targetDiameter(installed.size()), hub.maxX-hub.minX, EPS);
-                }
-                for (var port : current.ports()) {
-                    assertEquals(new Selection(port.type(), side), select(geometry, port.collar().getCenter()));
-                }
-                assertDisjoint(allBoxes(geometry));
-            }
-        }
-    }
-
     @Test void installationAndRegistryIterationOrderHaveNoEffect() {
         var reversed = new ArrayList<>(TYPES);
         Collections.reverse(reversed);
@@ -269,19 +241,6 @@ class ConduitLayoutTest {
         }
     }
 
-    @Test void machineArmsStopAtTheirCollarsAndTheMountTouchesMachineFace() {
-        for (Direction side : Direction.values()) {
-            var geometry = onFace(TYPES, side, IMPORT);
-            var c = connector(geometry, side);
-            assertEquals(positive(side) ? 1 : 0, boundary(c.housing().getFirst(), side), EPS);
-            for (var p : c.ports()) {
-                assertEquals(boundary(p.arm(), side), boundary(p.collar(), side.getOpposite()), EPS);
-                assertEquals(boundary(p.collar(), side), boundary(p.socket(), side.getOpposite()), EPS);
-                assertEquals(positive(side) ? .875 : .125, boundary(p.arm(), side), EPS);
-            }
-        }
-    }
-
     @Test void oppositeConduitFacesHaveExactlyMatchingTransverseLanes() {
         var geometry = build(TYPES, TYPES, (type, side) -> Connection.CONDUIT);
         for (var parts : geometry.pipes().values()) {
@@ -312,8 +271,8 @@ class ConduitLayoutTest {
         }
     }
 
-    @Test void allSixMachineConnectorsAndAllPipesFitWithoutVolumeIntersections() {
-        var geometry = build(TYPES, TYPES, (type, side) -> IMPORT);
+    @Test void allSixConduitRunsFitWithoutVolumeIntersections() {
+        var geometry = build(TYPES, TYPES, (type, side) -> Connection.CONDUIT);
         assertDisjoint(allBoxes(geometry));
         for (AABB box : allBoxes(geometry)) assertValidBox(box);
     }
@@ -324,50 +283,13 @@ class ConduitLayoutTest {
         for (AABB box : allBoxes(geometry)) assertValidBox(box);
     }
 
-    @Test void machineFacesAndOrdinaryRunsCanCoexistOnDifferentSides() {
+    @Test void connectedAndDisconnectedConduitFacesCanCoexist() {
         var geometry = build(TYPES, TYPES, (type, side) ->
-                side == Direction.UP || side == Direction.EAST || side == Direction.SOUTH ? IMPORT : Connection.CONDUIT);
-        assertEquals(3, geometry.connectors().size());
+                side == Direction.UP || side == Direction.EAST || side == Direction.SOUTH
+                        ? Connection.CONDUIT : Connection.NONE);
+        assertTrue(geometry.connectors().isEmpty());
         assertDisjoint(allBoxes(geometry));
         for (AABB box : allBoxes(geometry)) assertValidBox(box);
-    }
-
-    @Test void clickingEveryLateralCollarFaceSelectsTheActualMachineDirection() {
-        var geometry = build(TYPES, TYPES, (type, side) -> IMPORT);
-        for (var c : geometry.connectors()) {
-            for (var p : c.ports()) {
-                for (Direction hitFace : Direction.values()) {
-                    if (hitFace.getAxis() == c.side().getAxis()) continue;
-                    Vec3 center = p.collar().getCenter();
-                    double v = boundary(p.collar(), hitFace);
-                    Vec3 surface = switch (hitFace.getAxis()) {
-                        case X -> new Vec3(v, center.y, center.z);
-                        case Y -> new Vec3(center.x, v, center.z);
-                        case Z -> new Vec3(center.x, center.y, v);
-                    };
-                    assertEquals(new Selection(p.type(), c.side()), select(geometry, surface));
-                }
-            }
-        }
-    }
-
-    @Test void socketsArmsAndIndividualSupportsSelectTheirOwnType() {
-        var geometry = build(TYPES, TYPES, (type, side) -> IMPORT);
-        for (var c : geometry.connectors()) {
-            for (var p : c.ports()) {
-                var expected = new Selection(p.type(), c.side());
-                assertEquals(expected, select(geometry, p.socket().getCenter()));
-                assertEquals(expected, select(geometry, p.arm().getCenter()));
-                for (AABB support : p.supports()) assertEquals(expected, select(geometry, support.getCenter()));
-            }
-        }
-    }
-
-    @Test void sharedHousingDoesNotSelectAnArbitraryPipe() {
-        var geometry = build(TYPES, TYPES, (type, side) -> IMPORT);
-        for (var c : geometry.connectors()) {
-            for (var housing : c.housing()) assertNull(select(geometry, housing.getCenter()));
-        }
     }
 
     @Test void ordinaryPipeHubSelectionPreservesExistingFallbackBehavior() {
@@ -379,7 +301,7 @@ class ConduitLayoutTest {
 
     @Test void shapeIncludesAllRenderedSolidGeometryAndNothingOutsideBlock() {
         var geometry = build(TYPES, List.of(ENERGY, ITEMS), (type, side) ->
-                side == Direction.UP || side == Direction.NORTH ? IMPORT : Connection.NONE);
+                side == Direction.UP || side == Direction.NORTH ? Connection.CONDUIT : Connection.NONE);
         var shape = shape(geometry);
         assertFalse(shape.isEmpty());
         var shapeBoxes = shape.toAabbs();
@@ -409,7 +331,7 @@ class ConduitLayoutTest {
                     .forEach(registered::add);
             for (Direction side : Direction.values()) {
                 var geometry = build(registered, registered, (type, face) ->
-                        face == side ? IMPORT : Connection.NONE);
+                        face == side ? Connection.CONDUIT : Connection.NONE);
                 var laneBoxes = geometry.pipes().values().stream().flatMap(Collection::stream).toList();
                 assertDisjoint(laneBoxes);
                 for (AABB box : laneBoxes) assertValidBox(box);

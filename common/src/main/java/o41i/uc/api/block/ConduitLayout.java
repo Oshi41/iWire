@@ -29,8 +29,10 @@ public final class ConduitLayout {
     private static final double SPINE_DEPTH = 3.0 / 64.0;
     private static final double SOCKET_DEPTH = 5.0 / 64.0;
     private static final double SPINE_HALF = 1.0 / 32.0;
-    private static final double PIPE_DIAMETER = 1.0 / 16.0;
     private static final int SLOT_COUNT = 9;
+    private static final double PIPE_DIAMETER = 1.6 / 16.0;
+    private static final double LANE_EDGE = PIPE_DIAMETER * 0.6;
+    private static final double LANE_STEP = (1 - 2 * LANE_EDGE) / (SLOT_COUNT - 1);
     private static final double HIT_EPSILON = 0.00001;
     private static final double ADAPTER_STUB = MARGIN / 8;
     private static final int ADAPTER_SLICES = 4;
@@ -258,10 +260,9 @@ public final class ConduitLayout {
         var lanes = new HashMap<ResourceLocation, Lane>();
         for (var type : active) {
             Slot slot = order.slots().get(type);
-            double cell = (1 - 2 * MARGIN) / SLOT_COUNT;
-            lanes.put(type, new Lane(MARGIN + (slot.x() + 0.5) * cell,
-                    MARGIN + (slot.y() + 0.5) * cell,
-                    MARGIN + (slot.z() + 0.5) * cell, half));
+            lanes.put(type, new Lane(LANE_EDGE + slot.x() * LANE_STEP,
+                    LANE_EDGE + slot.y() * LANE_STEP,
+                    LANE_EDGE + slot.z() * LANE_STEP, half));
         }
         return new Profile(lanes, half, half * 1.20, half * 1.10);
     }
@@ -455,12 +456,12 @@ public final class ConduitLayout {
 
     private static AABB arm(Direction side, AABB hub, double depth) {
         return switch (side) {
-            case WEST -> new AABB(depth, hub.minY, hub.minZ, hub.minX, hub.maxY, hub.maxZ);
-            case EAST -> new AABB(hub.maxX, hub.minY, hub.minZ, 1-depth, hub.maxY, hub.maxZ);
-            case DOWN -> new AABB(hub.minX, depth, hub.minZ, hub.maxX, hub.minY, hub.maxZ);
-            case UP -> new AABB(hub.minX, hub.maxY, hub.minZ, hub.maxX, 1-depth, hub.maxZ);
-            case NORTH -> new AABB(hub.minX, hub.minY, depth, hub.maxX, hub.maxY, hub.minZ);
-            case SOUTH -> new AABB(hub.minX, hub.minY, hub.maxZ, hub.maxX, hub.maxY, 1-depth);
+            case WEST -> new AABB(Math.min(depth, hub.minX), hub.minY, hub.minZ, hub.minX, hub.maxY, hub.maxZ);
+            case EAST -> new AABB(hub.maxX, hub.minY, hub.minZ, Math.max(hub.maxX, 1-depth), hub.maxY, hub.maxZ);
+            case DOWN -> new AABB(hub.minX, Math.min(depth, hub.minY), hub.minZ, hub.maxX, hub.minY, hub.maxZ);
+            case UP -> new AABB(hub.minX, hub.maxY, hub.minZ, hub.maxX, Math.max(hub.maxY, 1-depth), hub.maxZ);
+            case NORTH -> new AABB(hub.minX, hub.minY, Math.min(depth, hub.minZ), hub.maxX, hub.maxY, hub.minZ);
+            case SOUTH -> new AABB(hub.minX, hub.minY, hub.maxZ, hub.maxX, hub.maxY, Math.max(hub.maxZ, 1-depth));
         };
     }
 

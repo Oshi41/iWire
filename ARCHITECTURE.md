@@ -22,7 +22,7 @@ Each map entry represents one lane, such as `universal_conduits/items`, `univers
 
 ### Geometry
 
-`ConduitLayout.boxes` assigns each registered type a fixed position in a nine-by-nine Latin-square slot grid, supporting up to 81 types. Built-in lanes have explicit reserved positions; add-on lanes follow in sorted resource-ID order. All pipes use a fixed 1-pixel diameter, and adding or removing lanes does not resize or move the others.
+`ConduitLayout.boxes` assigns each registered type a fixed position in a nine-by-nine Latin-square slot grid, supporting up to 81 types. Built-in lanes have explicit reserved positions; add-on lanes follow in sorted resource-ID order. All pipes use a fixed 1.6-pixel diameter. Lane centers are 1.76 pixels apart, leaving 0.16 pixels of clearance; adding or removing lanes does not resize or move the others.
 
 The layout creates a stable cluster and arms only toward matching, connected conduit types in neighboring blocks. A disconnected link loses its arm on both sides. `ConduitLayout.at` maps a ray hit to a lane for partial removal.
 

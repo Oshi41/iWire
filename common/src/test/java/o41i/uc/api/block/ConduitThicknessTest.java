@@ -14,6 +14,10 @@ import static o41i.uc.api.block.ConduitLayout.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ConduitThicknessTest {
+    private static final double PIPE_DIAMETER = 1.6 / 16;
+    private static final int SLOT_COUNT = 9;
+    private static final double LANE_EDGE = PIPE_DIAMETER * 0.6;
+    private static final double LANE_STEP = (1 - 2 * LANE_EDGE) / (SLOT_COUNT - 1);
     private static final List<ResourceLocation> TYPES = List.of("ae2", "chemical", "energy",
             "essence", "fluids", "heat", "items", "mana", "rs").stream()
             .map(path -> ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, path)).toList();
@@ -23,16 +27,83 @@ class ConduitThicknessTest {
     @Test
     void everyConduitUsesTheSameFixedDiameter() {
         assertThrows(IllegalArgumentException.class, () -> targetDiameter(0));
-        for (int count = 1; count <= TYPES.size(); count++) {
-            var installed = TYPES.subList(0, count);
-            var geometry = build(TYPES, installed, (type, side) -> Connection.NONE);
+        for (int count = 1; count <= 81; count++) {
+            var registered = allTypes(count);
+            var installed = registered.subList(0, count);
+            var geometry = build(registered, installed, (type, side) -> Connection.NONE);
+            assertEquals(PIPE_DIAMETER, targetDiameter(count), EPS);
             for (var type : installed) {
                 AABB hub = geometry.pipes().get(type).getFirst();
                 for (Direction.Axis axis : Direction.Axis.values()) {
-                    assertEquals(1.0 / 16, width(hub, axis), EPS);
-                    assertEquals(targetDiameter(count), width(hub, axis), EPS);
+                    assertEquals(PIPE_DIAMETER, width(hub, axis), EPS, type + " " + axis);
                 }
             }
+        }
+    }
+
+    @Test
+    void laneCentersAreRecalculatedAcrossTheFullBlockWithoutLeavingTheBlock() {
+        var types = allTypes(81);
+        var geometry = build(types, types, (type, side) -> Connection.NONE);
+        for (var parts : geometry.pipes().values()) {
+            AABB hub = parts.getFirst();
+            for (Direction.Axis axis : Direction.Axis.values()) {
+                double center = center(hub, axis);
+                double slot = (center - LANE_EDGE) / LANE_STEP;
+                assertEquals(Math.rint(slot), slot, EPS);
+                assertTrue(center >= LANE_EDGE - EPS);
+                assertTrue(center <= 1 - LANE_EDGE + EPS);
+                assertTrue(min(hub, axis) >= -EPS);
+                assertTrue(max(hub, axis) <= 1 + EPS);
+            }
+        }
+    }
+
+    @Test
+    void allEightyOneReservedLanesHaveUniqueSeparatedCrossSections() {
+        var types = allTypes(81);
+        var geometry = build(types, types, (type, side) -> Connection.NONE);
+        var lanes = new ArrayList<>(geometry.pipes().entrySet());
+        assertEquals(81, lanes.size());
+        for (int i = 0; i < lanes.size(); i++) {
+            AABB first = lanes.get(i).getValue().getFirst();
+            for (int j = i + 1; j < lanes.size(); j++) {
+                AABB second = lanes.get(j).getValue().getFirst();
+                int matchingAxes = 0;
+                for (Direction.Axis axis : Direction.Axis.values()) {
+                    double distance = Math.abs(center(first, axis) - center(second, axis));
+                    if (distance < EPS) matchingAxes++;
+                    else assertTrue(distance >= LANE_STEP - EPS,
+                            "Lanes are too close on " + axis + ": " + lanes.get(i).getKey()
+                                    + " and " + lanes.get(j).getKey());
+                }
+                assertTrue(matchingAxes <= 1,
+                        "Lanes share a cross-section: " + lanes.get(i).getKey()
+                                + " and " + lanes.get(j).getKey());
+            }
+        }
+        var hubs = lanes.stream().map(entry -> entry.getValue().getFirst()).toList();
+        assertDisjoint(hubs);
+    }
+
+    @Test
+    void fullCapacityRunsStaySeparatedOnEveryFace() {
+        var types = allTypes(81);
+        for (Direction connectedSide : Direction.values()) {
+            var geometry = build(types, types, (type, side) -> side == connectedSide ? LINK : Connection.NONE);
+            assertTrue(geometry.adapters().isEmpty());
+            var runs = new ArrayList<AABB>();
+            for (var parts : geometry.pipes().values()) {
+                assertEquals(2, parts.size());
+                AABB arm = parts.get(1);
+                runs.addAll(parts);
+                for (Direction.Axis axis : Direction.Axis.values()) {
+                    if (axis != connectedSide.getAxis()) assertEquals(PIPE_DIAMETER, width(arm, axis), EPS);
+                }
+                assertEquals(connectedSide.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 1 : 0,
+                        boundary(arm, connectedSide), EPS);
+            }
+            assertDisjoint(runs);
         }
     }
 
@@ -47,6 +118,23 @@ class ConduitThicknessTest {
     }
 
     @Test
+    void builtInLaneCentersMatchTheirReservedSlotCoordinates() {
+        var geometry = build(TYPES, TYPES, (type, side) -> Connection.NONE);
+        for (int i = 0; i < TYPES.size(); i++) {
+            int[] slot = { i, i * 4 % SLOT_COUNT, i * 5 % SLOT_COUNT };
+            AABB hub = geometry.pipes().get(TYPES.get(i)).getFirst();
+            for (Direction.Axis axis : Direction.Axis.values()) {
+                int index = switch (axis) {
+                    case X -> 0;
+                    case Y -> 1;
+                    case Z -> 2;
+                };
+                assertEquals(LANE_EDGE + slot[index] * LANE_STEP, center(hub, axis), EPS);
+            }
+        }
+    }
+
+    @Test
     void connectedAndDisconnectedFacesNeverResizeOrMoveLanes() {
         for (Direction side : Direction.values()) {
             var disconnected = build(TYPES, TYPES, (type, face) -> Connection.NONE);
@@ -56,8 +144,28 @@ class ConduitThicknessTest {
                 AABB before = disconnected.pipes().get(type).getFirst();
                 AABB after = connected.pipes().get(type).getFirst();
                 assertEquals(before, after);
+                assertEquals(PIPE_DIAMETER, width(after, side.getAxis()), EPS);
                 assertEquals(side.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 1 : 0,
-                        boundary(connected.pipes().get(type).get(1), side), EPS);
+                    boundary(connected.pipes().get(type).get(1), side), EPS);
+            }
+        }
+    }
+
+    @Test
+    void allReservedMachinePortGeometryRemainsInsideItsBlock() {
+        var types = allTypes(81);
+        var machineLink = new Connection(Link.MACHINE, ConnectionMode.IMPORT);
+        var geometry = build(types, types, (type, side) -> machineLink);
+        for (var parts : geometry.pipes().values()) {
+            for (AABB box : parts) assertInsideBlock(box);
+        }
+        for (var connector : geometry.connectors()) {
+            for (AABB box : connector.housing()) assertInsideBlock(box);
+            for (var port : connector.ports()) {
+                assertInsideBlock(port.arm());
+                assertInsideBlock(port.socket());
+                assertInsideBlock(port.collar());
+                for (AABB support : port.supports()) assertInsideBlock(support);
             }
         }
     }
@@ -75,6 +183,15 @@ class ConduitThicknessTest {
                     assertEquals(min(a, axis), min(b, axis), EPS);
                     assertEquals(max(a, axis), max(b, axis), EPS);
                 }
+                for (Direction.Axis axis : Direction.Axis.values()) {
+                    if (axis == side.getAxis()) continue;
+                    assertEquals(PIPE_DIAMETER, width(a, axis), EPS);
+                    assertEquals(PIPE_DIAMETER, width(b, axis), EPS);
+                }
+                assertEquals(side.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 1 : 0,
+                        boundary(a, side), EPS);
+                assertEquals(side.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 0 : 1,
+                        boundary(b, side.getOpposite()), EPS);
             }
         }
     }
@@ -95,9 +212,9 @@ class ConduitThicknessTest {
         assertDisjoint(boxes);
         geometry.pipes().values().forEach(parts -> {
             AABB hub = parts.getFirst();
-            assertEquals(1.0 / 16, width(hub, Direction.Axis.X), EPS);
-            assertEquals(1.0 / 16, width(hub, Direction.Axis.Y), EPS);
-            assertEquals(1.0 / 16, width(hub, Direction.Axis.Z), EPS);
+            assertEquals(PIPE_DIAMETER, width(hub, Direction.Axis.X), EPS);
+            assertEquals(PIPE_DIAMETER, width(hub, Direction.Axis.Y), EPS);
+            assertEquals(PIPE_DIAMETER, width(hub, Direction.Axis.Z), EPS);
         });
     }
 
@@ -113,6 +230,10 @@ class ConduitThicknessTest {
 
     private static double width(AABB box, Direction.Axis axis) {
         return max(box, axis) - min(box, axis);
+    }
+
+    private static double center(AABB box, Direction.Axis axis) {
+        return (min(box, axis) + max(box, axis)) / 2;
     }
 
     private static double min(AABB box, Direction.Axis axis) {
@@ -152,5 +273,18 @@ class ConduitThicknessTest {
                         "Overlapping lanes: " + a + " and " + b);
             }
         }
+    }
+
+    private static void assertInsideBlock(AABB box) {
+        assertTrue(box.minX >= -EPS && box.minY >= -EPS && box.minZ >= -EPS, box.toString());
+        assertTrue(box.maxX <= 1 + EPS && box.maxY <= 1 + EPS && box.maxZ <= 1 + EPS, box.toString());
+    }
+
+    private static List<ResourceLocation> allTypes(int count) {
+        var types = new ArrayList<>(TYPES);
+        for (int i = 0; types.size() < count; i++) {
+            types.add(ResourceLocation.fromNamespaceAndPath("addon", "pipe_" + i));
+        }
+        return List.copyOf(types.subList(0, count));
     }
 }
