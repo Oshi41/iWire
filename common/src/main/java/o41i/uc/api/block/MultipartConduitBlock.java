@@ -93,6 +93,21 @@ public class MultipartConduitBlock extends BaseEntityBlock {
             return InteractionResult.CONSUME;
         }
         if (level.isClientSide) return InteractionResult.SUCCESS;
+        if (selection.connectionSide() == null) {
+            if (!host.toggleConduitConnection(type, connectionSide)) return InteractionResult.PASS;
+            boolean disconnected = host.getConduits().stream()
+                    .filter(conduit -> conduit.conduitType().equals(type))
+                    .anyMatch(conduit -> conduit.connectionDisconnected(connectionSide));
+            player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+                    "message.universal_conduits.conduit_connection",
+                    net.minecraft.network.chat.Component.translatable(
+                            "direction.universal_conduits." + connectionSide.getName()),
+                    net.minecraft.network.chat.Component.translatable(
+                            disconnected ? "connection_status.universal_conduits.disconnected"
+                                    : "connection_status.universal_conduits.connected")
+            ), true);
+            return InteractionResult.CONSUME;
+        }
         if (!host.cycleConnectionMode(type, connectionSide)) return InteractionResult.FAIL;
         ConnectionMode nextMode = host.getConduits().stream()
                 .filter(conduit -> conduit.conduitType().equals(type))

@@ -193,6 +193,7 @@ public final class ConduitLayout {
         // also invalidates after chunk load/unload, packet updates, and mode changes.
         return new Query(cache, snapshot(registered, installed, (type, side) -> {
             var conduit = modes.get(type);
+            if (conduit != null && conduit.connectionDisconnected(side)) return Connection.NONE;
             return resolveConnection(loaded.contains(side), conduitNeighbors.get(side), type,
                     conduit != null && conduit.connectionAvailable(side),
                     conduit == null ? ConnectionMode.NONE : conduit.connectionMode(side));

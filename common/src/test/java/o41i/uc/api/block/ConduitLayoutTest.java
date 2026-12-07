@@ -80,6 +80,15 @@ class ConduitLayoutTest {
         }
     }
 
+    @Test void disconnectedConduitFaceHasNoArm() {
+        for (Direction disconnectedSide : Direction.values()) {
+            var geometry = build(TYPES, List.of(ITEMS), (type, side) ->
+                    side == disconnectedSide ? Connection.NONE : Connection.CONDUIT);
+            var parts = geometry.pipes().get(ITEMS);
+            assertEquals(6, parts.size());
+        }
+    }
+
     @Test void oneConnectedTypeCreatesExactlyOneConnectorOnEveryPossibleFace() {
         for (Direction side : Direction.values()) {
             var geometry = build(TYPES, List.of(ITEMS), (type, face) -> face == side ? IMPORT : Connection.NONE);

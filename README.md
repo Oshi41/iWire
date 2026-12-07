@@ -8,7 +8,7 @@ Universal Conduits is a feature-rich, fast, and extensible block transportation 
 
 ## Highlights
 
-- **Feature-rich:** Mix multiple conduit types in the same block and control each side independently.
+- **Compact:** Mix multiple conduit types in the same block and disconnect individual conduit links.
 - **Fast:** Batched network rebuilds, cached topology, priority-based routing, and per-tick transfer limits keep transfers efficient.
 - **Multiloader:** Shared implementation for Fabric, Forge, and NeoForge.
 - **Extensible:** Registry-based conduit kinds and loader-specific storage adapters.
@@ -43,6 +43,7 @@ Place or add different conduit items to the same Multipart Conduit block to buil
 ## Controls
 
 - **Empty-hand right-click a conduit face:** cycle that face through `IMPORT`, `EXPORT`, and `NONE`.
+- **Empty-hand right-click a conduit pipe end:** connect or disconnect it from the matching adjacent conduit.
 - **Sneak + right-click with an empty hand:** remove the selected conduit lane.
 - Ray-hit lane selection preserves the cluster model and keeps removal precise.
 
@@ -54,7 +55,7 @@ Place or add different conduit items to the same Multipart Conduit block to buil
 | Forge | 1.21 | Forge item, fluid, and energy capabilities |
 | NeoForge | 1.21 | NeoForge item, fluid, and energy capabilities |
 
-Jade is optional and can show nearby conduit transfer information.
+Jade is optional and shows only the conduit lane under the crosshair, with abbreviated directions.
 
 ## Future plans
 

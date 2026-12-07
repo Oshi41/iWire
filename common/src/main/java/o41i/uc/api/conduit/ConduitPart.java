@@ -21,7 +21,7 @@ public final class ConduitPart extends IConduit {
     @Override public Level getLevel() { return host.getLevel(); }
     @Override public BlockPos pos() { return host.getBlockPos(); }
     @Override public ResourceLocation conduitType() { return type; }
-    @Override public boolean canConnect(Direction direction) { return true; }
+    @Override public boolean canConnect(Direction direction) { return !connectionDisconnected(direction); }
     @Override public void publishTransferRate() {
         host.publishTransferRate(type, transferRatePerSecond());
     }

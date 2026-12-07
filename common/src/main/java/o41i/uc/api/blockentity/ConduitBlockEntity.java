@@ -50,6 +50,23 @@ public class ConduitBlockEntity extends BlockEntity implements IConduitHost {
         return true;
     }
 
+    public boolean toggleConduitConnection(ResourceLocation type, Direction direction) {
+        if (!(level instanceof ServerLevel serverLevel) || isRemoved()) return false;
+        IConduit conduit = conduits.get(type);
+        if (conduit == null) return false;
+        BlockPos neighborPos = worldPosition.relative(direction);
+        if (!(serverLevel.getBlockEntity(neighborPos) instanceof ConduitBlockEntity neighbor)) return false;
+        IConduit neighborConduit = neighbor.conduits.get(type);
+        if (neighborConduit == null) return false;
+
+        boolean disconnected = !conduit.connectionDisconnected(direction);
+        conduit.connectionDisconnected(direction, disconnected);
+        neighborConduit.connectionDisconnected(direction.getOpposite(), disconnected);
+        changed();
+        neighbor.changed();
+        return true;
+    }
+
     public void publishTransferRate(ResourceLocation type, long rate) {
         if (transferRates.getOrDefault(type, 0L) == rate) return;
         transferRates.put(type, rate);
@@ -154,6 +171,7 @@ public class ConduitBlockEntity extends BlockEntity implements IConduitHost {
             for (Direction direction : Direction.values()) {
                 modes.putString(direction.getName(), conduit.connectionMode(direction).name());
                 modes.putBoolean(direction.getName() + "Available", conduit.connectionAvailable(direction));
+                modes.putBoolean(direction.getName() + "Disconnected", conduit.connectionDisconnected(direction));
             }
             entry.put("connectionModes", modes);
             parts.add(entry);
@@ -185,6 +203,7 @@ public class ConduitBlockEntity extends BlockEntity implements IConduitHost {
                             part.connectionMode(direction, ConnectionMode.valueOf(modes.getString(direction.getName())));
                         } catch (IllegalArgumentException ignored) {}
                         part.connectionAvailable(direction, modes.getBoolean(direction.getName() + "Available"));
+                        part.connectionDisconnected(direction, modes.getBoolean(direction.getName() + "Disconnected"));
                     }
                 } else if (entry.contains("mode", Tag.TAG_STRING)) {
                     ConnectionMode legacyMode = switch (entry.getString("mode")) {
