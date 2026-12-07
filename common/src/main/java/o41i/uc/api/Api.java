@@ -6,6 +6,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
@@ -13,6 +14,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import o41i.uc.Constants;
+import o41i.uc.api.block.DebugUniversalMachineBlock;
 import o41i.uc.api.block.MultipartConduitBlock;
 import o41i.uc.api.blockentity.ConduitBlockEntity;
 import o41i.uc.api.item.ConduitItem;
@@ -28,6 +30,7 @@ import java.util.function.Supplier;
 
 public class Api {
     private static boolean initialized;
+    private static boolean debugMachineEnabled;
 
     public static ResourceKey<Registry<IConduitKind<?>>> CONDUIT_TYPES_KEY;
     public static Registry<IConduitKind<?>> CONDUIT_TYPES_REGISTRY;
@@ -36,6 +39,8 @@ public class Api {
     public static Holder<IConduitKind<?>> ENERGY;
     public static Holder<IConduitKind<?>> HEAT, CHEMICAL, ESSENCE, MANA, AE2, RS;
     public static Holder<Block> CONDUIT;
+    public static Holder<Block> DEBUG_MACHINE;
+    public static Holder<Item> DEBUG_MACHINE_ITEM;
     public static Holder<BlockEntityType<?>> CONDUIT_BLOCK_ENTITY;
     public static Holder<Item> ITEM_CONDUIT;
     public static Holder<Item> FLUID_CONDUIT;
@@ -50,6 +55,11 @@ public class Api {
 
     public static synchronized void init() {
         if (initialized) return;
+
+        // Enabled in development only, unless explicitly requested on a test installation.
+        // Both client and server must use the same setting when connecting remotely.
+        debugMachineEnabled = Services.PLATFORM.isDevEnvironment()
+                || Boolean.getBoolean("universal_conduits.debug_machine");
 
         CONDUIT_TYPES_KEY = ResourceKey.createRegistryKey(id("conduit_kind"));
         CONDUIT_TYPES_REGISTRY = Services.PLATFORM.getRegistry(CONDUIT_TYPES_KEY);
@@ -66,6 +76,12 @@ public class Api {
         CONDUIT = registerBlock("conduit", () -> new MultipartConduitBlock(
                 BlockBehaviour.Properties.of().strength(0.8f).noOcclusion().dynamicShape()));
         CONDUIT_BLOCK_ENTITY = registerBlockEntity("conduit", ConduitBlockEntity::new, CONDUIT);
+        if (debugMachineEnabled) {
+            DEBUG_MACHINE = registerBlock("debug_machine", () -> new DebugUniversalMachineBlock(
+                    BlockBehaviour.Properties.of().strength(0.8f).noLootTable()));
+            DEBUG_MACHINE_ITEM = registerItem("debug_machine", () -> new BlockItem(
+                    DEBUG_MACHINE.value(), new Item.Properties()));
+        }
 
         ITEM_CONDUIT = registerItem("item_conduit", () -> new ConduitItem(ITEMS.value()));
         FLUID_CONDUIT = registerItem("fluid_conduit", () -> new ConduitItem(FLUIDS.value()));
@@ -89,13 +105,16 @@ public class Api {
                             CONDUIT_TYPES_REGISTRY.keySet().stream().sorted()
                                     .filter(type -> !type.equals(id("items")) && !type.equals(id("fluids")) && !type.equals(id("energy")))
                                     .map(ConduitItem::stackFor).forEach(output::accept);
+                            if (DEBUG_MACHINE_ITEM != null) output.accept(DEBUG_MACHINE_ITEM.value());
                         })
                         .build());
         initialized = true;
     }
 
     private static Holder<IConduitKind<?>> registerExternal(String path, int color, String requiredMod) {
-        if (!Services.PLATFORM.isModLoaded(requiredMod)) return null;
+        // External kinds are inert topology nodes already. Register all six for visual
+        // stress tests without requiring their optional mods; release behavior is unchanged.
+        if (!debugMachineEnabled && !Services.PLATFORM.isModLoaded(requiredMod)) return null;
         return Services.PLATFORM.register(CONDUIT_TYPES_KEY, id(path), () -> new ExternalConduitKind(color));
     }
 

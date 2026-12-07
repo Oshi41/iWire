@@ -4,6 +4,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.chunk.LevelChunk;
+import o41i.uc.api.block.DebugUniversalMachineBlock;
+import o41i.uc.api.capability.DebugMachineStorage;
 import o41i.uc.api.conduit.IConduit;
 import o41i.uc.api.conduit.IConduitHost;
 import o41i.uc.api.conduit.ConnectionMode;
@@ -74,7 +76,21 @@ public final class WorldNetworkAccess implements ConduitNetworkManager.Access {
         ConnectionMode mode = conduit.connectionMode(conduitFace);
         var kind = o41i.uc.api.Api.CONDUIT_TYPES_REGISTRY.get(conduit.conduitType());
         if (kind == null) return List.of();
+        // A debug target is recognized before any loader-specific capability query.
+        // The network manager already synchronizes availability from this list, even
+        // in NONE mode, so all six sides and every registered kind use the real renderer.
+        var level = conduit.getLevel();
+        if (level != null && level.hasChunkAt(target)
+                && level.getBlockState(target).getBlock() instanceof DebugUniversalMachineBlock) {
+            return debugConnections(conduit, target, targetFace, mode);
+        }
         return createConnections(kind, conduit, target, targetFace, mode);
+    }
+
+    static Collection<IConnection<?>> debugConnections(IConduit conduit, BlockPos target,
+                                                       Direction targetFace, ConnectionMode mode) {
+        return List.of(new ConduitConnection<>(conduit, target, targetFace, 0,
+                DebugMachineStorage.INSTANCE, mode));
     }
 
     private static <T> Collection<IConnection<?>> createConnections(

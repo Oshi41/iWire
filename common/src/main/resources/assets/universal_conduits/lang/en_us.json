@@ -1,6 +1,7 @@
 {
   "block.universal_conduits.multipart_conduit": "Multipart Conduit",
   "block.universal_conduits.conduit": "Multipart Conduit",
+  "block.universal_conduits.debug_machine": "Debug Universal Machine",
   "itemGroup.universal_conduits.conduits": "Universal Conduits",
   "item.universal_conduits.item_conduit": "Item Conduit",
   "item.universal_conduits.fluid_conduit": "Fluid Conduit",
