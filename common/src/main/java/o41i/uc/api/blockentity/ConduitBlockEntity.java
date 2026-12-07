@@ -19,7 +19,7 @@ public class ConduitBlockEntity extends BlockEntity implements IConduitHost {
     private final Map<ResourceLocation, IConduit> conduits = new HashMap<>();
 
     public ConduitBlockEntity(BlockPos pos, BlockState state) {
-        super(Api.Blocks.CONDUIT_BLOCK_ENTITY.value(), pos, state);
+        super(Api.CONDUIT_BLOCK_ENTITY.value(), pos, state);
     }
 
     @Override

@@ -1,0 +1,38 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "item": "true"
+      },
+      "apply": {
+        "model": "universal_conduits:block/item_conduit"
+      }
+    },
+    {
+      "when": {
+        "fluid": "true"
+      },
+      "apply": {
+        "model": "universal_conduits:block/fluid_conduit"
+      }
+    },
+    {
+      "when": {
+        "energy": "true"
+      },
+      "apply": {
+        "model": "universal_conduits:block/energy_conduit"
+      }
+    },
+    {
+      "when": {
+        "item": "false",
+        "fluid": "false",
+        "energy": "false"
+      },
+      "apply": {
+        "model": "universal_conduits:block/item_conduit"
+      }
+    }
+  ]
+}

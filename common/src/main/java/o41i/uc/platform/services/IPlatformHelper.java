@@ -6,6 +6,7 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.Fluid;
 import o41i.uc.api.capability.IStorageCap;
@@ -26,6 +27,7 @@ public abstract class IPlatformHelper {
 
     public abstract IStorageCap<Fluid> getFluidCap(Level level, BlockPos pos);
     public abstract IStorageCap<Long> getEnergyCap(Level level, BlockPos pos);
+    public abstract CreativeModeTab.Builder creativeTabBuilder();
 
     //endregion
 
@@ -39,6 +41,7 @@ public abstract class IPlatformHelper {
             Supplier<V> factory);
 
     //endregion
+
 
     public <T> Registry<T> getRegistry(ResourceKey<Registry<T>> id) {
         if (this.ownRegistries.containsKey(id)) {

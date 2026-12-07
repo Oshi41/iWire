@@ -28,66 +28,123 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 public class Api {
-    public static class Registries {
-        public static final Registry<IConduitKind<?>> CONDUIT_TYPES_REGISTRY = Services.PLATFORM.getRegistry(ResourceKey.createRegistryKey(ResourceLocation
-                .fromNamespaceAndPath(Constants.MOD_ID, "conduit_kind")));
-    }
+    // Initialization state
+    private static boolean initialized = false;
 
-    public static class ConduitTypes {
-        public static final Holder<IConduitKind<?>> ITEMS = Services.PLATFORM.register(
-                (ResourceKey<Registry<IConduitKind<?>>>) Registries.CONDUIT_TYPES_REGISTRY.key(),
-                ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "items"),
-                ItemKindConduit::new);
+    // Registries
+    public static ResourceKey<Registry<IConduitKind<?>>> CONDUIT_TYPES_KEY;
+    public static Registry<IConduitKind<?>> CONDUIT_TYPES_REGISTRY;
 
-        public static final Holder<IConduitKind<?>> FLUIDS = Services.PLATFORM.register(
-                (ResourceKey<Registry<IConduitKind<?>>>) Registries.CONDUIT_TYPES_REGISTRY.key(),
-                ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "fluids"),
-                FluidKindConduit::new);
+    // Conduit types
+    public static Holder<IConduitKind<?>> ITEMS;
+    public static Holder<IConduitKind<?>> FLUIDS;
+    public static Holder<IConduitKind<?>> ENERGY;
 
-        public static final Holder<IConduitKind<?>> ENERGY = Services.PLATFORM.register(
-                (ResourceKey<Registry<IConduitKind<?>>>) Registries.CONDUIT_TYPES_REGISTRY.key(),
-                ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "energy"),
-                EnergyKindConduit::new);
+    // Blocks
+    public static Holder<Block> CONDUIT;
+    public static Holder<BlockEntityType<?>> CONDUIT_BLOCK_ENTITY;
 
-    }
+    // Items
+    public static Holder<Item> ITEM_CONDUIT;
+    public static Holder<Item> FLUID_CONDUIT;
+    public static Holder<Item> ENERGY_CONDUIT;
 
-    public static class Blocks {
-        public static final Holder<Block> CONDUIT = registerBlock("conduit", () -> new MultipartConduitBlock(BlockBehaviour.Properties.of().strength(0.8f)));
-        public static final Holder<BlockEntityType<?>> CONDUIT_BLOCK_ENTITY = registerBlockEntity(
-                CONDUIT.unwrapKey().get().location().getPath(),
+    // Creative tabs
+    public static Holder<CreativeModeTab> MAIN;
+
+    public static synchronized void init() {
+        if (initialized) {
+            return;
+        }
+
+        // Registries
+        CONDUIT_TYPES_KEY = ResourceKey.createRegistryKey(
+                id("conduit_kind")
+        );
+
+        CONDUIT_TYPES_REGISTRY = Services.PLATFORM.getRegistry(
+                CONDUIT_TYPES_KEY
+        );
+
+        // Conduit types
+        ITEMS = Services.PLATFORM.register(
+                CONDUIT_TYPES_KEY,
+                id("items"),
+                ItemKindConduit::new
+        );
+
+        FLUIDS = Services.PLATFORM.register(
+                CONDUIT_TYPES_KEY,
+                id("fluids"),
+                FluidKindConduit::new
+        );
+
+        ENERGY = Services.PLATFORM.register(
+                CONDUIT_TYPES_KEY,
+                id("energy"),
+                EnergyKindConduit::new
+        );
+
+        // Blocks
+        CONDUIT = registerBlock(
+                "conduit",
+                () -> new MultipartConduitBlock(
+                        BlockBehaviour.Properties.of().strength(0.8f)
+                )
+        );
+
+        CONDUIT_BLOCK_ENTITY = registerBlockEntity(
+                "conduit",
                 ConduitBlockEntity::new,
                 CONDUIT
         );
 
-    }
+        // Items
+        ITEM_CONDUIT = registerItem(
+                "item_conduit",
+                () -> new ConduitItem(ITEMS.value())
+        );
 
-    public static class Items {
-        public static final Holder<Item> ITEM_CONDUIT = registerItem("item_conduit", () -> new ConduitItem(ConduitTypes.ITEMS.value()));
-        public static final Holder<Item> FLUID_CONDUIT = registerItem("fluid_conduit", () -> new ConduitItem(ConduitTypes.FLUIDS.value()));
-        public static final Holder<Item> ENERGY_CONDUIT = registerItem("energy_conduit", () -> new ConduitItem(ConduitTypes.ENERGY.value()));
-    }
+        FLUID_CONDUIT = registerItem(
+                "fluid_conduit",
+                () -> new ConduitItem(FLUIDS.value())
+        );
 
-    public static class CreativeTabs {
-        public static final Holder<CreativeModeTab> MAIN = Services.PLATFORM.register(net.minecraft.core.registries.Registries.CREATIVE_MODE_TAB,
-                ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "main"),
-                () -> CreativeModeTab.builder(CreativeModeTab.Row.TOP, 2)
-                        .title(Component.translatable("itemGroup.universal_conduits.conduits"))
-                        .icon(() -> Items.ITEM_CONDUIT.value().getDefaultInstance())
-                        .displayItems((p, o) -> {
-                            BuiltInRegistries.ITEM.entrySet().stream()
-                                    .filter(x -> x.getKey().location().getNamespace().equals(Constants.MOD_ID))
-                                    .map(Map.Entry::getValue)
-                                    .forEach(o::accept);
-                        })
-                        .build());
-    }
+        ENERGY_CONDUIT = registerItem(
+                "energy_conduit",
+                () -> new ConduitItem(ENERGY.value())
+        );
 
+        // Creative tabs
+        MAIN = Services.PLATFORM.register(
+                net.minecraft.core.registries.Registries.CREATIVE_MODE_TAB,
+                id("main"),
+                () -> Services.PLATFORM.creativeTabBuilder()
+                        .title(Component.translatable(
+                                "itemGroup.universal_conduits.conduits"
+                        ))
+                        .icon(() -> ITEM_CONDUIT.value().getDefaultInstance())
+                        .displayItems((parameters, output) ->
+                                BuiltInRegistries.ITEM.holders()
+                                        .filter(holder -> holder.key()
+                                                .location()
+                                                .getNamespace()
+                                                .equals(Constants.MOD_ID))
+                                        .forEach(holder -> output.accept(holder.value()))
+                        )
+                        .build()
+        );
 
-    public static void init() {
-
+        initialized = true;
     }
 
     //region helping methods
+
+    private static ResourceLocation id(String path) {
+        return ResourceLocation.fromNamespaceAndPath(
+                Constants.MOD_ID, path
+        );
+    }
 
     private static Holder<Item> registerItem(String name, Supplier<Item> create) {
         var result = Services.PLATFORM.register(net.minecraft.core.registries.Registries.ITEM,

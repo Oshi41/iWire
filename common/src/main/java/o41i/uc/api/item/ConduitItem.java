@@ -11,7 +11,7 @@ public final class ConduitItem extends BlockItem {
     public final IConduitKind<?> kind;
 
     public ConduitItem(IConduitKind<?> kind) {
-        super(Api.Blocks.CONDUIT.value(), new Item.Properties()
+        super(Api.CONDUIT.value(), new Item.Properties()
                 .stacksTo(64)
         );
         this.kind = kind;
@@ -19,7 +19,7 @@ public final class ConduitItem extends BlockItem {
 
     @Override
     public String getDescriptionId() {
-        return "item.universal_conduits." + Api.Registries.CONDUIT_TYPES_REGISTRY.getKey(kind).getPath() + "_conduit";
+        return "item.universal_conduits." + Api.CONDUIT_TYPES_REGISTRY.getKey(kind).getPath() + "_conduit";
     }
 
     @Override
