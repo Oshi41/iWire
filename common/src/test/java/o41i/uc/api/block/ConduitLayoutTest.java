@@ -114,7 +114,7 @@ class ConduitLayoutTest {
         }
     }
 
-    @Test void all512TypeSubsetsOnAllSixFacesPreserveEverySurvivingPortAndHousing() {
+    @Test void all512TypeSubsetsOnAllSixFacesKeepFixedHousingOrderedPortsAndCorrectTier() {
         for (Direction side : Direction.values()) {
             var full = onFace(TYPES, side, IMPORT);
             var fullConnector = connector(full, side);
@@ -129,8 +129,15 @@ class ConduitLayoutTest {
                 }
                 var current = connector(geometry, side);
                 assertEquals(fullConnector.housing(), current.housing());
-                assertEquals(fullConnector.ports().stream().filter(p -> installed.contains(p.type())).toList(), current.ports());
-                for (var id : installed) assertEquals(full.pipes().get(id), geometry.pipes().get(id));
+                assertEquals(installed, current.ports().stream().map(Port::type).toList());
+                for (var id : installed) {
+                    AABB hub = geometry.pipes().get(id).getFirst();
+                    assertEquals(targetDiameter(installed.size()), hub.maxX-hub.minX, EPS);
+                }
+                for (var port : current.ports()) {
+                    assertEquals(new Selection(port.type(), side), select(geometry, port.collar().getCenter()));
+                }
+                assertDisjoint(allBoxes(geometry));
             }
         }
     }
@@ -143,13 +150,16 @@ class ConduitLayoutTest {
         assertEquals(original, reordered);
     }
 
-    @Test void anInstalledButUnconnectedTypeDoesNotMoveExistingPorts() {
+    @Test void installedButUnconnectedTypesAffectThicknessWithoutCreatingExtraPorts() {
         for (Direction side : Direction.values()) {
             var alone = onFace(List.of(ENERGY), side, IMPORT);
             var withIdle = build(TYPES, TYPES, (type, face) ->
                     type.equals(ENERGY) && face == side ? IMPORT : Connection.NONE);
-            assertEquals(alone.connectors(), withIdle.connectors());
-            assertEquals(alone.pipes().get(ENERGY), withIdle.pipes().get(ENERGY));
+            assertEquals(connector(alone, side).housing(), connector(withIdle, side).housing());
+            assertEquals(List.of(ENERGY), connector(withIdle, side).ports().stream().map(Port::type).toList());
+            AABB large = alone.pipes().get(ENERGY).getFirst(), small = withIdle.pipes().get(ENERGY).getFirst();
+            assertEquals(3.0/16, large.maxX-large.minX, EPS);
+            assertEquals(1.125/16, small.maxX-small.minX, EPS);
         }
     }
 
@@ -399,6 +409,7 @@ class ConduitLayoutTest {
         assertThrows(UnsupportedOperationException.class, () -> geometry.pipes().clear());
         assertThrows(UnsupportedOperationException.class, () -> geometry.pipes().get(ENERGY).clear());
         assertThrows(UnsupportedOperationException.class, () -> geometry.connectors().clear());
+        assertThrows(UnsupportedOperationException.class, () -> geometry.adapters().clear());
         var connector = geometry.connectors().getFirst();
         assertThrows(UnsupportedOperationException.class, () -> connector.housing().clear());
         assertThrows(UnsupportedOperationException.class, () -> connector.ports().clear());
@@ -436,6 +447,7 @@ class ConduitLayoutTest {
     private static List<AABB> allBoxes(Geometry geometry) {
         var boxes = new ArrayList<AABB>();
         geometry.pipes().values().forEach(boxes::addAll);
+        for (var adapter : geometry.adapters()) boxes.addAll(adapter.hitboxes());
         for (var c : geometry.connectors()) {
             boxes.addAll(c.housing());
             for (var p : c.ports()) {

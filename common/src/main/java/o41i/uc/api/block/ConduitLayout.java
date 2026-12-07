@@ -18,8 +18,9 @@ import o41i.uc.api.conduit.IConduit;
 
 import java.util.*;
 
-/** Shared geometry for rendering, collision and selection. Lanes are never packed
- * according to the installed parts or the number of connected machine ports. */
+/** Shared geometry for rendering, collision and selection. The installed bundle
+ * determines thickness and packing. Opposite conduit faces use the same common
+ * type set, so independently computed neighboring meshes always meet. */
 public final class ConduitLayout {
     private ConduitLayout() {}
 
@@ -30,6 +31,9 @@ public final class ConduitLayout {
     private static final double SOCKET_DEPTH = 5.0 / 64.0;
     private static final double SPINE_HALF = 1.0 / 32.0;
     private static final double HIT_EPSILON = 0.00001;
+    private static final double ADAPTER_STUB = MARGIN / 8;
+    private static final int ADAPTER_SLICES = 4;
+    private static final double GEOMETRY_EPSILON = 1e-10;
 
     // Reserve optional built-in types even when their integration is not loaded.
     // Third-party types follow in registry-ID order, identical in every host.
@@ -61,12 +65,25 @@ public final class ConduitLayout {
         }
     }
 
-    public record Geometry(Map<ResourceLocation, List<AABB>> pipes, List<Connector> connectors) {
+    /** A short straight stub at each end of a tapered/offset rectangular pipe.
+     * The middle is rendered as four quads; conservative swept boxes are used
+     * for the cached Minecraft voxel shape and ray selection. */
+    public record Adapter(ResourceLocation type, Direction side, AABB inner, AABB outer,
+                          List<AABB> hitboxes) {
+        public Adapter { hitboxes = List.copyOf(hitboxes); }
+    }
+
+    public record Geometry(Map<ResourceLocation, List<AABB>> pipes, List<Connector> connectors,
+                           List<Adapter> adapters) {
         public Geometry {
             var copy = new LinkedHashMap<ResourceLocation, List<AABB>>();
             pipes.forEach((type, parts) -> copy.put(type, List.copyOf(parts)));
             pipes = Collections.unmodifiableMap(copy);
             connectors = List.copyOf(connectors);
+            adapters = List.copyOf(adapters);
+        }
+        public Geometry(Map<ResourceLocation, List<AABB>> pipes, List<Connector> connectors) {
+            this(pipes, connectors, List.of());
         }
     }
 
@@ -198,6 +215,56 @@ public final class ConduitLayout {
         return available ? new Connection(Link.MACHINE, mode) : Connection.NONE;
     }
 
+    /** Target side length in Minecraft texture pixels (one block = 16 px). */
+    static double targetDiameter(int count) {
+        if (count < 1) throw new IllegalArgumentException("Empty bundle has no diameter");
+        return (count <= 3 ? 3.0 : count <= 7 ? 1.5 : 1.125) / 16.0;
+    }
+
+    // Keep a deterministic order on every axis. Compact ranks are restrictions
+    // of these orders, never a new permutation depending on the active subset.
+    private record LaneOrder(List<ResourceLocation> x, List<ResourceLocation> y, List<ResourceLocation> z) {}
+    private record Profile(Map<ResourceLocation, Lane> lanes, double half,
+                           double socketHalf, double collarHalf) {}
+
+    private static LaneOrder laneOrder(List<ResourceLocation> ordered) {
+        int count = ordered.size();
+        int yStride = coprimeStride(count, count - 2, -1);
+        int zStride = coprimeStride(count, count - 4, yStride);
+        var y = new ResourceLocation[count];
+        var z = new ResourceLocation[count];
+        for (int i = 0; i < count; i++) {
+            y[(int)(((long)i * yStride + count - 1) % count)] = ordered.get(i);
+            z[(int)(((long)i * zStride + count - 1) % count)] = ordered.get(i);
+        }
+        return new LaneOrder(ordered, List.of(y), List.of(z));
+    }
+
+    private static Map<ResourceLocation, Double> axisPositions(List<ResourceLocation> order,
+                                                               Set<ResourceLocation> active, double cell) {
+        var result = new HashMap<ResourceLocation, Double>();
+        int rank = 0;
+        for (var type : order) {
+            if (active.contains(type)) result.put(type, MARGIN + (rank++ + 0.5) * cell);
+        }
+        return result;
+    }
+
+    private static Profile profile(LaneOrder order, Set<ResourceLocation> active) {
+        if (active.isEmpty()) return new Profile(Map.of(), 0, 0, 0);
+        double cell = (1 - 2 * MARGIN) / active.size();
+        // Large add-on registries can require thinner lanes. Reserve a gap on
+        // each axis and leave room for the visible collar and socket.
+        double half = Math.min(targetDiameter(active.size()) / 2, cell * 0.44);
+        var x = axisPositions(order.x(), active, cell);
+        var y = axisPositions(order.y(), active, cell);
+        var z = axisPositions(order.z(), active, cell);
+        var lanes = new HashMap<ResourceLocation, Lane>();
+        for (var type : active) lanes.put(type, new Lane(x.get(type), y.get(type), z.get(type), half));
+        return new Profile(lanes, half, Math.min(cell * 0.48, half * 1.20),
+                Math.min(cell * 0.46, half * 1.10));
+    }
+
     static Geometry build(Collection<ResourceLocation> registered, Collection<ResourceLocation> installed,
                           Connections connections) {
         var ordered = new ArrayList<>(BUILT_INS);
@@ -206,40 +273,64 @@ public final class ConduitLayout {
         ordered.addAll(extra);
         var missing = new TreeSet<>(installed);
         missing.removeAll(ordered);
-        double cell = (1 - 2 * MARGIN) / ordered.size();
-        double half = Math.min(3.0 / 32.0, cell * 0.30);
-        var lanes = lanes(ordered.size(), cell, half);
-        double socketHalf = Math.min(cell * 0.46, half * 1.5);
-        double collarHalf = Math.min(cell * 0.41, half * 1.3);
+        var active = new LinkedHashSet<ResourceLocation>();
+        for (var id : ordered) if (installed.contains(id)) active.add(id);
+        var order = laneOrder(ordered);
+        var local = profile(order, active);
+        var registeredTypes = Set.copyOf(registered);
+        var links = new HashMap<PortKey, Connection>();
+        var faceTypes = new EnumMap<Direction, Set<ResourceLocation>>(Direction.class);
+        var machineFaces = EnumSet.noneOf(Direction.class);
+        for (var type : active) {
+            if (!registeredTypes.contains(type)) continue;
+            for (var side : Direction.values()) {
+                var connection = connections.get(type, side);
+                if (connection.link() == Link.NONE) continue;
+                links.put(new PortKey(type, side), connection);
+                if (connection.link() == Link.CONDUIT) {
+                    faceTypes.computeIfAbsent(side, ignored -> new LinkedHashSet<>()).add(type);
+                } else machineFaces.add(side);
+            }
+        }
+        var faceProfiles = new EnumMap<Direction, Profile>(Direction.class);
+        // A real face is either a neighboring conduit cluster or a machine.
+        // The defensive mixed-face fallback keeps local lanes if an API caller
+        // supplies both link kinds on one face, avoiding crossing machine ports.
+        faceTypes.forEach((side, types) -> faceProfiles.put(side,
+                types.equals(active) || machineFaces.contains(side) ? local : profile(order, types)));
         var pipes = new LinkedHashMap<ResourceLocation, List<AABB>>();
         var ports = new EnumMap<Direction, List<Port>>(Direction.class);
-        for (int i = 0; i < ordered.size(); i++) {
-            var type = ordered.get(i);
-            if (!installed.contains(type)) continue;
-            Lane lane = lanes.get(i);
+        var adapterTypes = new EnumMap<Direction, List<ResourceLocation>>(Direction.class);
+        for (var type : active) {
+            Lane lane = local.lanes().get(type);
             AABB hub = lane.hub();
             var parts = new ArrayList<AABB>();
             parts.add(hub);
             for (Direction side : Direction.values()) {
-                Connection connection = registered.contains(type) ? connections.get(type, side) : Connection.NONE;
+                Connection connection = links.getOrDefault(new PortKey(type, side), Connection.NONE);
                 if (connection.link() == Link.NONE) continue;
                 boolean machine = connection.link() == Link.MACHINE;
-                AABB arm = arm(side, hub, machine ? PORT_DEPTH : 0);
+                Lane end = machine ? lane : faceProfiles.get(side).lanes().get(type);
+                boolean adapting = !machine && !sameSection(lane, end, side);
+                AABB arm = arm(side, hub, machine || adapting ? PORT_DEPTH : 0);
                 parts.add(arm);
+                if (adapting) adapterTypes.computeIfAbsent(side, ignored -> new ArrayList<>()).add(type);
                 if (machine) {
                     double u = lane.u(side), v = lane.v(side);
+                    double socketHalf = local.socketHalf(), collarHalf = local.collarHalf();
                     AABB socket = faceBox(side, u - socketHalf, v - socketHalf, SPINE_DEPTH,
                             u + socketHalf, v + socketHalf, SOCKET_DEPTH);
                     AABB collar = faceBox(side, u - collarHalf, v - collarHalf, SOCKET_DEPTH,
                             u + collarHalf, v + collarHalf, PORT_DEPTH);
                     ports.computeIfAbsent(side, ignored -> new ArrayList<>()).add(
                             new Port(type, side, connection.mode(), arm, socket, collar,
-                                    supports(side, u, v, Math.min(half, SPINE_HALF))));
+                                    supports(side, u, v, Math.min(local.half(), SPINE_HALF))));
                 }
             }
             pipes.put(type, parts);
         }
-        // Missing add-on IDs are still removable. They cannot move registered lanes.
+        // Unknown/removed add-ons remain selectable in a corner. Their data
+        // cannot resize or move any usable lanes.
         int index = 0;
         for (var type : missing) {
             double gap = MARGIN / missing.size();
@@ -247,26 +338,90 @@ public final class ConduitLayout {
             pipes.put(type, List.of(new AABB(c-w, c-w, c-w, c+w, c+w, c+w)));
         }
         var connectors = new ArrayList<Connector>();
+        var adapters = new ArrayList<Adapter>();
         for (Direction side : Direction.values()) {
-            if (ports.containsKey(side)) connectors.add(new Connector(side, housing(side, lanes, socketHalf), ports.get(side)));
+            if (ports.containsKey(side)) connectors.add(new Connector(side, housing(side), ports.get(side)));
+            if (adapterTypes.containsKey(side)) adapters.addAll(adapters(side, local, faceProfiles.get(side),
+                    faceTypes.get(side), adapterTypes.get(side)));
         }
-        return new Geometry(pipes, connectors);
+        return new Geometry(pipes, connectors, adapters);
     }
 
-    private static List<Lane> lanes(int count, double cell, double half) {
-        // Independent, bijective axis permutations spread endpoints over a face
-        // instead of putting every pipe on a single diagonal. The registry order
-        // is the only input: adding/removing installed tubes never reorders them.
-        int yStride = coprimeStride(count, count - 2, -1);
-        int zStride = coprimeStride(count, count - 4, yStride);
-        var lanes = new ArrayList<Lane>(count);
-        for (int i = 0; i < count; i++) {
-            int y = (int)(((long)i * yStride + count - 1) % count);
-            int z = (int)(((long)i * zStride + count - 1) % count);
-            lanes.add(new Lane(MARGIN + (i + 0.5) * cell,
-                    MARGIN + (y + 0.5) * cell, MARGIN + (z + 0.5) * cell, half));
+    private static boolean sameSection(Lane a, Lane b, Direction side) {
+        return a.u(side) == b.u(side) && a.v(side) == b.v(side) && a.half() == b.half();
+    }
+
+    private static AABB section(Direction side, Lane lane, double depth, double endDepth) {
+        return faceBox(side, lane.u(side)-lane.half(), lane.v(side)-lane.half(), depth,
+                lane.u(side)+lane.half(), lane.v(side)+lane.half(), endDepth);
+    }
+
+    private static double mix(double a, double b, double t) {
+        return a + (b-a)*t;
+    }
+
+    // Each face shares the same axial slice boundaries. The union of the two
+    // endpoint rectangles encloses a linearly swept rectangular pipe exactly
+    // in the axial direction and conservatively in the two transverse axes.
+    private static AABB sweptBox(Direction side, Lane local, Lane face, double t0, double t1) {
+        double aU = local.u(side), bU = face.u(side), aV = local.v(side), bV = face.v(side);
+        double h0 = mix(local.half(), face.half(), t0), h1 = mix(local.half(), face.half(), t1);
+        double u0 = mix(aU,bU,t0), u1 = mix(aU,bU,t1), v0 = mix(aV,bV,t0), v1 = mix(aV,bV,t1);
+        double d0 = mix(MARGIN-ADAPTER_STUB, ADAPTER_STUB, t1);
+        double d1 = mix(MARGIN-ADAPTER_STUB, ADAPTER_STUB, t0);
+        return faceBox(side, Math.min(u0-h0,u1-h1), Math.min(v0-h0,v1-h1), d0,
+                Math.max(u0+h0,u1+h1), Math.max(v0+h0,v1+h1), d1);
+    }
+
+    private static boolean overlaps(AABB a, AABB b) {
+        return Math.min(a.maxX,b.maxX)-Math.max(a.minX,b.minX) > GEOMETRY_EPSILON
+                && Math.min(a.maxY,b.maxY)-Math.max(a.minY,b.minY) > GEOMETRY_EPSILON
+                && Math.min(a.maxZ,b.maxZ)-Math.max(a.minZ,b.minZ) > GEOMETRY_EPSILON;
+    }
+
+    private static void appendSweep(Direction side, Profile local, Profile face, List<ResourceLocation> types,
+                                    Map<ResourceLocation, List<AABB>> result, double t0, double t1, int depth) {
+        var boxes = new ArrayList<AABB>(types.size());
+        for (var type : types) boxes.add(sweptBox(side, local.lanes().get(type), face.lanes().get(type), t0,t1));
+        boolean overlap = false;
+        outer: for (int i = 0; i < boxes.size(); i++) {
+            for (int j = i+1; j < boxes.size(); j++) {
+                if (overlaps(boxes.get(i), boxes.get(j))) { overlap = true; break outer; }
+            }
         }
-        return lanes;
+        // Axis rank ordering is preserved by interpolation, so exact rendered
+        // sections cannot intersect. Refine collision envelopes until they also
+        // separate; the depth guard bounds pathological add-on registry costs.
+        if (overlap && depth < 8) {
+            double mid = (t0+t1)/2;
+            appendSweep(side, local, face, types, result, t0,mid,depth+1);
+            appendSweep(side, local, face, types, result, mid,t1,depth+1);
+            return;
+        }
+        for (int i = 0; i < types.size(); i++) {
+            var target = result.get(types.get(i));
+            if (target != null) target.add(boxes.get(i));
+        }
+    }
+
+    private static List<Adapter> adapters(Direction side, Profile local, Profile face,
+                                          Collection<ResourceLocation> linked, List<ResourceLocation> changing) {
+        var types = List.copyOf(linked);
+        var boxes = new LinkedHashMap<ResourceLocation, List<AABB>>();
+        for (var type : changing) boxes.put(type, new ArrayList<>());
+        // Test even the straight-through lanes when selecting subdivisions.
+        for (int i = 0; i < ADAPTER_SLICES; i++) appendSweep(side, local, face, types, boxes,
+                (double)i/ADAPTER_SLICES, (double)(i+1)/ADAPTER_SLICES, 0);
+        var result = new ArrayList<Adapter>();
+        for (var type : changing) {
+            AABB inner = section(side, local.lanes().get(type), MARGIN-ADAPTER_STUB, MARGIN);
+            AABB outer = section(side, face.lanes().get(type), 0, ADAPTER_STUB);
+            var hitboxes = boxes.get(type);
+            hitboxes.addFirst(inner);
+            hitboxes.add(outer);
+            result.add(new Adapter(type, side, inner, outer, hitboxes));
+        }
+        return result;
     }
 
     private static int coprimeStride(int count, int start, int excluded) {
@@ -282,26 +437,13 @@ public final class ConduitLayout {
         return a;
     }
 
-    private static List<AABB> housing(Direction side, List<Lane> lanes, double socketHalf) {
-        // Two stepped central mounting plates and a fixed spine. No part of the
-        // common housing changes size or position as machine ports come and go.
-        var result = new ArrayList<AABB>();
-        result.add(faceBox(side, 0.375, 0.375, 0, 0.625, 0.625, BASE_DEPTH / 2));
-        result.add(faceBox(side, 0.40625, 0.40625, BASE_DEPTH / 2, 0.59375, 0.59375, BASE_DEPTH));
-        result.add(faceBox(side, MARGIN, 0.5 - SPINE_HALF, BASE_DEPTH,
-                1 - MARGIN, 0.5 + SPINE_HALF, SPINE_DEPTH));
-        // The small raised center cap must clear every reserved socket, including
-        // absent types, so it never pops in/out when a new cable is connected.
-        double capHalf = 1.0 / 16.0;
-        for (Lane lane : lanes) {
-            double distance = Math.max(Math.abs(lane.u(side) - 0.5), Math.abs(lane.v(side) - 0.5));
-            capHalf = Math.min(capHalf, distance - socketHalf - 1.0 / 256.0);
-        }
-        if (capHalf >= 1.0 / 64.0) {
-            result.add(faceBox(side, 0.5-capHalf, 0.5-capHalf, SPINE_DEPTH,
-                    0.5+capHalf, 0.5+capHalf, SOCKET_DEPTH));
-        }
-        return result;
+    private static List<AABB> housing(Direction side) {
+        // Fixed mount and spine. The old raised center cap occupied the same
+        // space as a centered single-pipe socket, so it is intentionally omitted.
+        return List.of(faceBox(side, 0.375, 0.375, 0, 0.625, 0.625, BASE_DEPTH / 2),
+                faceBox(side, 0.40625, 0.40625, BASE_DEPTH / 2, 0.59375, 0.59375, BASE_DEPTH),
+                faceBox(side, MARGIN, 0.5 - SPINE_HALF, BASE_DEPTH,
+                        1 - MARGIN, 0.5 + SPINE_HALF, SPINE_DEPTH));
     }
 
     private static List<AABB> supports(Direction side, double u, double v, double half) {
@@ -347,7 +489,13 @@ public final class ConduitLayout {
 
     public static Map<ResourceLocation, List<AABB>> boxes(BlockGetter level, BlockPos pos,
                                                           Collection<ResourceLocation> installed) {
-        return geometry(level, pos, installed).pipes();
+        Geometry geometry = geometry(level, pos, installed);
+        if (geometry.adapters().isEmpty()) return geometry.pipes();
+        var complete = new LinkedHashMap<ResourceLocation, List<AABB>>();
+        geometry.pipes().forEach((type, parts) -> complete.put(type, new ArrayList<>(parts)));
+        for (var adapter : geometry.adapters()) complete.get(adapter.type()).addAll(adapter.hitboxes());
+        complete.replaceAll((type, parts) -> List.copyOf(parts));
+        return Collections.unmodifiableMap(complete);
     }
 
     public static VoxelShape shape(BlockGetter level, BlockPos pos, Collection<ResourceLocation> installed) {
@@ -367,6 +515,8 @@ public final class ConduitLayout {
                 for (AABB box : port.supports()) solids.add(Shapes.create(box));
             }
         }
+        for (Adapter adapter : geometry.adapters())
+            for (AABB box : adapter.hitboxes()) solids.add(Shapes.create(box));
         // Shapes.or optimizes the entire accumulated voxel grid on every call.
         // Merge in a balanced tree without repeatedly optimizing intermediate grids.
         // The exact union is retained; no full-block approximation or lost hitboxes.
@@ -400,8 +550,32 @@ public final class ConduitLayout {
             for (Port port : connector.ports())
                 for (AABB support : port.supports())
                     if (hit(support, local)) return new Selection(port.type(), port.side());
+        // At a shared slice boundary, conservative swept boxes can touch.
+        // Prefer the nearest actual pipe center rather than iteration order.
+        Adapter closest = null;
+        double best = Double.POSITIVE_INFINITY;
+        for (Adapter adapter : geometry.adapters()) {
+            if (adapter.hitboxes().stream().noneMatch(box -> hit(box, local))) continue;
+            double score = adapterDistance(adapter, local);
+            if (score < best) { closest = adapter; best = score; }
+        }
         // Shared mounting plates and spine deliberately do not select a random pipe.
-        return null;
+        return closest == null ? null : new Selection(closest.type(), null);
+    }
+
+    private static double adapterDistance(Adapter adapter, Vec3 point) {
+        Direction side = adapter.side();
+        var a = adapter.inner().getCenter();
+        var b = adapter.outer().getCenter();
+        double depth = switch (side.getAxis()) {
+            case X -> point.x; case Y -> point.y; case Z -> point.z;
+        };
+        if (side.getAxisDirection() == Direction.AxisDirection.POSITIVE) depth = 1-depth;
+        double t = Math.max(0, Math.min(1, (MARGIN-ADAPTER_STUB-depth)/(MARGIN-2*ADAPTER_STUB)));
+        double dx = point.x-mix(a.x,b.x,t), dy = point.y-mix(a.y,b.y,t), dz = point.z-mix(a.z,b.z,t);
+        return switch (side.getAxis()) {
+            case X -> dy*dy+dz*dz; case Y -> dx*dx+dz*dz; case Z -> dx*dx+dy*dy;
+        };
     }
 
     private static boolean hit(AABB box, Vec3 point) { return box.inflate(HIT_EPSILON).contains(point); }

@@ -71,6 +71,10 @@ public final class ConduitClusterRenderer implements BlockEntityRenderer<Conduit
                 cube(out, pose, material.cap(), hub, material.tint(), light, overlay, null, hideCaps);
             }
         }
+        for (var adapter : geometry.adapters()) {
+            var material = materials.get(adapter.type());
+            renderAdapter(out, pose, material, adapter, light, overlay);
+        }
         if (!geometry.connectors().isEmpty()) {
             renderConnectors(out, pose, atlas, geometry, materials, light, overlay);
         }
@@ -132,6 +136,84 @@ public final class ConduitClusterRenderer implements BlockEntityRenderer<Conduit
         }
     }
 
+    /** Draw a continuous rectangular transition, not the conservative collision
+     * stair steps. Both end sections exactly match their adjoining straight pipes. */
+    private static void renderAdapter(VertexConsumer out, PoseStack.Pose pose, Material material,
+                                      ConduitLayout.Adapter adapter, int light, int overlay) {
+        Direction side = adapter.side();
+        var hidden = EnumSet.of(side, side.getOpposite());
+        cube(out, pose, material.body(), adapter.inner(), material.tint(), light, overlay,
+                side.getAxis(), hidden);
+        cube(out, pose, material.body(), adapter.outer(), material.tint(), light, overlay,
+                side.getAxis(), hidden);
+        for (Direction normal : Direction.values()) {
+            if (normal.getAxis() == side.getAxis()) continue;
+            adapterFace(out, pose, material, adapter, normal, light, overlay);
+        }
+    }
+
+    // Bit 0/1/2 denotes the high coordinate on X/Y/Z respectively. These
+    // windings match cube() and therefore point outwards on all six faces.
+    private static int[] corners(Direction side) {
+        return switch (side) {
+            case NORTH -> new int[] {0,2,3,1};
+            case SOUTH -> new int[] {5,7,6,4};
+            case WEST -> new int[] {4,6,2,0};
+            case EAST -> new int[] {1,3,7,5};
+            case DOWN -> new int[] {4,0,1,5};
+            case UP -> new int[] {2,6,7,3};
+        };
+    }
+
+    private static int axisIndex(Direction.Axis axis) {
+        return switch (axis) { case X -> 0; case Y -> 1; case Z -> 2; };
+    }
+
+    private static void adapterFace(VertexConsumer out, PoseStack.Pose pose, Material material,
+                                    ConduitLayout.Adapter adapter, Direction normal, int light, int overlay) {
+        Direction.Axis axis = adapter.side().getAxis();
+        int axial = axisIndex(axis);
+        int cross = 3 - axial - axisIndex(normal.getAxis());
+        boolean positive = adapter.side().getAxisDirection() == Direction.AxisDirection.POSITIVE;
+        int[] corners = corners(normal);
+        var xyz = new float[12];
+        for (int i = 0; i < 4; i++) {
+            boolean outer = ((corners[i] & (1 << axial)) != 0) == positive;
+            AABB section = outer ? adapter.outer() : adapter.inner();
+            for (Direction.Axis coordinate : Direction.Axis.values()) {
+                int c = axisIndex(coordinate);
+                boolean high = (corners[i] & (1 << c)) != 0;
+                if (c == axial) high = outer != positive;
+                xyz[i*3+c] = (float)(high ? max(section,coordinate) : min(section,coordinate));
+            }
+        }
+        float ax=xyz[3]-xyz[0], ay=xyz[4]-xyz[1], az=xyz[5]-xyz[2];
+        float bx=xyz[6]-xyz[0], by=xyz[7]-xyz[1], bz=xyz[8]-xyz[2];
+        float nx=ay*bz-az*by, ny=az*bx-ax*bz, nz=ax*by-ay*bx;
+        float length=(float)Math.sqrt(nx*nx+ny*ny+nz*nz);
+        if (!(length > 0)) return;
+        nx/=length; ny/=length; nz/=length;
+        float shade = shade(normal);
+        int tint=material.tint();
+        int r=Math.round(((tint >> 16)&255)*shade), g=Math.round(((tint >> 8)&255)*shade), b=Math.round((tint&255)*shade);
+        var sprite=material.body();
+        for (int i = 0; i < 4; i++) {
+            float u=(corners[i] & (1 << cross)) != 0 ? 1 : 0;
+            float v=xyz[i*3+axial];
+            out.addVertex(pose, xyz[i*3],xyz[i*3+1],xyz[i*3+2]).setColor(r,g,b,255)
+                    .setUv(sprite.getU0()+(sprite.getU1()-sprite.getU0())*u,
+                            sprite.getV0()+(sprite.getV1()-sprite.getV0())*v)
+                    .setOverlay(overlay).setLight(light).setNormal(pose,nx,ny,nz);
+        }
+    }
+
+    private static float shade(Direction normal) {
+        return switch (normal) {
+            case UP -> 1.0f; case DOWN -> 0.62f;
+            case NORTH, SOUTH -> 0.82f; case WEST, EAST -> 0.70f;
+        };
+    }
+
     private static ResourceLocation texture(String name) {
         return ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "block/" + name);
     }
@@ -185,10 +267,7 @@ public final class ConduitClusterRenderer implements BlockEntityRenderer<Conduit
                 if (candidate != axis && candidate != normal.getAxis()) cross = candidate;
         }
         // Directional shading gives the metallic housing readable depth even in flat daylight.
-        float shade = switch (normal) {
-            case UP -> 1.0f; case DOWN -> 0.62f;
-            case NORTH, SOUTH -> 0.82f; case WEST, EAST -> 0.70f;
-        };
+        float shade = shade(normal);
         int r = Math.round(((tint >> 16) & 255) * shade);
         int g = Math.round(((tint >> 8) & 255) * shade);
         int b = Math.round((tint & 255) * shade);
