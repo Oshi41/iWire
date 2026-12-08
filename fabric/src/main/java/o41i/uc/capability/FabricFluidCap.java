@@ -10,180 +10,33 @@ import net.minecraft.world.level.material.Fluids;
 import o41i.uc.api.capability.IStorageCap;
 import o41i.uc.api.capability.UniStack;
 
-import java.lang.reflect.Array;
-
+/** Raw-fluid adapter: deliberately rejects variants with components. */
 public class FabricFluidCap implements IStorageCap<Fluid> {
-
-    private final Storage<FluidVariant> _storage;
-
-    public FabricFluidCap(Storage<FluidVariant> storage) {
-        this._storage = storage;
-    }
-
-    private StorageView<FluidVariant> getView(int slot) {
-        int current = 0;
-
-        for (var view : this._storage) {
-            if (current++ == slot) {
-                return view;
-            }
-        }
-
-        return null;
-    }
-
-    private static UniStack<Fluid> wrap(Fluid fluid, long amount) {
-        if (fluid == Fluids.EMPTY || amount <= 0) {
-            return UniStack.EMPTY();
-        }
-
-        return new UniStack<>(
-                fluid,
-                f -> amount,
-                f -> f == Fluids.EMPTY
-        );
-    }
-
-    @Override
-    public int getSlotsCount() {
-        int count = 0;
-
-        for (var ignored : this._storage) {
-            count++;
-        }
-
-        return count;
-    }
-
-    @Override
-    public UniStack<Fluid> getStack(int slot) {
-        var view = getView(slot);
-
-        if (view == null || view.isResourceBlank()) {
-            return UniStack.EMPTY();
-        }
-
-        return wrap(
-                view.getResource().getFluid(),
-                view.getAmount()
-        );
-    }
-
-    @Override
-    public long simulateInsert(int slot, UniStack<Fluid> stack) {
-        if (!this._storage.supportsInsertion() || stack == null || stack.isEmpty()) {
-            return 0;
-        }
-        var view = getView(slot);
-        if (view == null) return 0;
-        var variant = FluidVariant.of(stack.stack);
-        try (var transaction = Transaction.openOuter()) {
-            if (view instanceof SingleSlotStorage<FluidVariant> tank) {
-                return tank.insert(variant, stack.getAmount(), transaction);
-            }
-            return this._storage.insert(variant, stack.getAmount(), transaction);
+    private final Storage<FluidVariant> storage;
+    public FabricFluidCap(Storage<FluidVariant> storage){this.storage=storage;}
+    private StorageView<FluidVariant> view(int slot){int i=0;for(var v:storage)if(i++==slot)return v;return null;}
+    private static boolean supported(StorageView<FluidVariant> v){return v!=null&&!v.isResourceBlank()&&!v.getResource().hasComponents();}
+    private static UniStack<Fluid> wrap(Fluid fluid,long amount){return fluid==Fluids.EMPTY||amount<=0?UniStack.EMPTY():new UniStack<>(fluid,f->amount,f->f==Fluids.EMPTY);}
+    @Override public int getSlotsCount(){int i=0;for(var ignored:storage)i++;return i;}
+    @Override public UniStack<Fluid> getStack(int slot){var v=view(slot);return supported(v)?wrap(v.getResource().getFluid(),v.getAmount()):UniStack.EMPTY();}
+    private long insertAmount(int slot,UniStack<Fluid> stack,boolean commit){
+        if(!storage.supportsInsertion()||stack==null||stack.isEmpty())return 0;var v=view(slot);if(v==null)return 0;
+        if(!v.isResourceBlank()&&(!supported(v)||v.getResource().getFluid()!=stack.stack))return 0;
+        var variant=FluidVariant.of(stack.stack);
+        try(var tx=Transaction.openOuter()){
+            long n=v instanceof SingleSlotStorage<FluidVariant> tank?tank.insert(variant,stack.getAmount(),tx):storage.insert(variant,stack.getAmount(),tx);
+            if(commit&&n>0)tx.commit();return n;
         }
     }
-
-    @Override
-    public long simulateExtract(int slot, UniStack<Fluid> stack) {
-        if (!this._storage.supportsExtraction() || stack == null || stack.isEmpty()) {
-            return 0;
-        }
-        var view = getView(slot);
-        if (view == null || view.isResourceBlank()
-                || view.getResource().getFluid() != stack.stack) return 0;
-        try (var transaction = Transaction.openOuter()) {
-            return view.extract(view.getResource(), Math.min(stack.getAmount(), view.getAmount()), transaction);
+    private long extractAmount(int slot,UniStack<Fluid> stack,boolean commit){
+        if(!storage.supportsExtraction()||stack==null||stack.isEmpty())return 0;var v=view(slot);
+        if(!supported(v)||v.getResource().getFluid()!=stack.stack)return 0;
+        try(var tx=Transaction.openOuter()){
+            long n=v.extract(v.getResource(),Math.min(stack.getAmount(),v.getAmount()),tx);if(commit&&n>0)tx.commit();return n;
         }
     }
-
-    @Override
-    public UniStack<Fluid> insert(
-            int slot,
-            UniStack<Fluid> stack
-    ) {
-        if (!this._storage.supportsInsertion()) {
-            return UniStack.EMPTY();
-        }
-
-        if (stack == null || stack.isEmpty()) {
-            return UniStack.EMPTY();
-        }
-
-        var view = getView(slot);
-
-        if (view == null) {
-            return UniStack.EMPTY();
-        }
-
-        var variant = FluidVariant.of(stack.stack);
-
-        long inserted;
-
-        try (var transaction = Transaction.openOuter()) {
-
-            if (view instanceof SingleSlotStorage<FluidVariant> tank) {
-                inserted = tank.insert(
-                        variant,
-                        stack.getAmount(),
-                        transaction
-                );
-            } else {
-                inserted = this._storage.insert(
-                        variant,
-                        stack.getAmount(),
-                        transaction
-                );
-            }
-
-            if (inserted > 0) {
-                transaction.commit();
-            }
-        }
-
-        return wrap(stack.stack, inserted);
-    }
-
-    @Override
-    public UniStack<Fluid> extract(
-            int slot,
-            UniStack<Fluid> stack
-    ) {
-        if (!this._storage.supportsExtraction()) {
-            return UniStack.EMPTY();
-        }
-
-        if (stack == null || stack.isEmpty()) {
-            return UniStack.EMPTY();
-        }
-
-        var view = getView(slot);
-
-        if (view == null || view.isResourceBlank()) {
-            return UniStack.EMPTY();
-        }
-
-        var variant = view.getResource();
-
-        if (variant.getFluid() != stack.stack) {
-            return UniStack.EMPTY();
-        }
-
-        long extracted;
-
-        try (var transaction = Transaction.openOuter()) {
-            extracted = view.extract(
-                    variant,
-                    Math.min(stack.getAmount(), view.getAmount()),
-                    transaction
-            );
-
-            if (extracted > 0) {
-                transaction.commit();
-            }
-        }
-
-        return wrap(variant.getFluid(), extracted);
-    }
+    @Override public long simulateInsert(int slot,UniStack<Fluid> stack){return insertAmount(slot,stack,false);}
+    @Override public long simulateExtract(int slot,UniStack<Fluid> stack){return extractAmount(slot,stack,false);}
+    @Override public UniStack<Fluid> insert(int slot,UniStack<Fluid> stack){return stack==null?UniStack.EMPTY():wrap(stack.stack,insertAmount(slot,stack,true));}
+    @Override public UniStack<Fluid> extract(int slot,UniStack<Fluid> stack){return stack==null?UniStack.EMPTY():wrap(stack.stack,extractAmount(slot,stack,true));}
 }

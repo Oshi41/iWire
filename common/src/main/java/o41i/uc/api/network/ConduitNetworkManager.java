@@ -3,181 +3,211 @@ package o41i.uc.api.network;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
-import o41i.uc.api.conduit.IConduit;
-import o41i.uc.api.network.IConnection;
+import o41i.uc.Constants;
+import o41i.uc.api.conduit.*;
+import java.nio.file.Path;
 import java.util.*;
 
-/** One instance per ServerLevel. All methods must run on its server thread. */
+/** One per ServerLevel. World reads, topology mutations and resource commits stay on the server thread. */
 public final class ConduitNetworkManager {
-    public record Key(BlockPos pos, ResourceLocation type) {
-        public Key { pos = pos.immutable(); }
-    }
-
-    /** Adapter must only inspect the supplied loaded position and loaded neighbors. */
+    public record Key(BlockPos pos,ResourceLocation type) { public Key { pos=pos.immutable(); Objects.requireNonNull(type); } }
     public interface Access {
-        Collection<IConduit> conduitsAt(ServerLevel level, BlockPos pos);
-        boolean connects(IConduit from, IConduit to, Direction direction);
-        Collection<IConnection<?>> connections(ConduitNetwork network, IConduit conduit,
-                                               BlockPos target, Direction targetFace);
-        void assign(IConduit conduit, ConduitNetwork network);
+        Collection<IConduit> conduitsAt(ServerLevel level,BlockPos pos);
+        boolean connects(IConduit from,IConduit to,Direction direction);
+        Collection<IConnection<?>> connections(ConduitNetwork network,IConduit conduit,BlockPos target,Direction targetFace);
+        void assign(IConduit conduit,ConduitNetwork network);
     }
-
+    private static final Comparator<Key> KEY_ORDER=Comparator.comparingLong((Key k)->k.pos().asLong()).thenComparing(k->k.type().toString());
     private final ServerLevel level;
     private final Access access;
-    private final Map<Key, IConduit> live = new HashMap<>();
-    private final Map<Key, UUID> ids = new HashMap<>();
-    private final Map<Key, ConduitNetwork> networks = new HashMap<>();
-    private final Set<BlockPos> dirty = new HashSet<>();
-    private boolean rebuild;
+    private final NetworkSavedData saved;
+    private final NetworkGraph<Key> graph;
+    private final NetworkSettings settings;
+    private final Map<Key,IConduit> live=new HashMap<>();
+    private final Map<UUID,ConduitNetwork> networks=new HashMap<>();
+    private final Map<BlockPos,Set<Key>> knownAt=new HashMap<>();
+    private final Map<ChunkPos,Set<BlockPos>> watched=new HashMap<>();
+    private final Map<ChunkPos,Boolean> observed=new HashMap<>();
+    private final Set<ChunkPos> unloading=new HashSet<>();
+    private final Map<Key,EnumSet<Direction>> endpointFaces=new HashMap<>();
+    private final Set<BlockPos> dirty=new HashSet<>();
+    private final Set<UUID> changedNetworks=new HashSet<>();
+    private long nextErrorLog;
 
-    public ConduitNetworkManager(ServerLevel level, Access access) {
-        this.level = level;
-        this.access = access;
+    public ConduitNetworkManager(ServerLevel level,Access access) {
+        this.level=level;this.access=access;
+        saved=level.getDataStorage().computeIfAbsent(NetworkSavedData.FACTORY,"universal_conduits_networks");graph=saved.graph;
+        NetworkSettings config;
+        try { config=NetworkSettings.load(Path.of("config","universal_conduits-network.properties")); }
+        catch (Exception e) { Constants.LOG.error("Invalid conduit network configuration; using defaults",e);config=NetworkSettings.DEFAULT; }
+        settings=config;
+        for(Key k:graph.keys()) { index(k); dirty.add(k.pos()); }
     }
-
-    private boolean loaded(BlockPos pos) {
-        return level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) != null;
-    }
-
-    public ConduitNetwork networkAt(BlockPos pos, ResourceLocation type) {
-        return networks.get(new Key(pos, type));
-    }
-
-    /** Call after successful block state changes, including non-conduit blocks. */
-    public void blockChanged(BlockPos pos) {
-        dirty.add(pos.immutable());
-        for (Direction side : Direction.values()) dirty.add(pos.relative(side));
-    }
-
-    /** Call after a chunk is available; positions come from its conduit block entities. */
-    public void chunkLoaded(ChunkPos chunk, Collection<BlockPos> positions, CompoundTag state) {
-        for (Tag entry : state.getList("members", Tag.TAG_COMPOUND)) {
-            CompoundTag tag = (CompoundTag) entry;
-            BlockPos pos = BlockPos.of(tag.getLong("pos"));
-            ResourceLocation type = ResourceLocation.tryParse(tag.getString("type"));
-            if (type != null && new ChunkPos(pos).equals(chunk) && tag.hasUUID("network")) {
-                ids.put(new Key(pos, type), tag.getUUID("network"));
-                dirty.add(pos);
-            }
-        }
-        for (BlockPos pos : positions) blockChanged(pos);
-        rebuild = true;
-    }
-
-    /** Snapshot before unload, then call this to invalidate live objects. */
-    public void chunkUnloaded(ChunkPos chunk) {
-        live.keySet().removeIf(k -> new ChunkPos(k.pos()).equals(chunk));
-        ids.keySet().removeIf(k -> new ChunkPos(k.pos()).equals(chunk));
-        rebuild = true;
-        networks.clear();
-    }
-
-    public CompoundTag chunkState(ChunkPos chunk) {
-        CompoundTag result = new CompoundTag();
-        ListTag members = new ListTag();
-        ids.forEach((key, id) -> {
-            if (!new ChunkPos(key.pos()).equals(chunk)) return;
-            CompoundTag entry = new CompoundTag();
-            entry.putLong("pos", key.pos().asLong());
-            entry.putString("type", key.type().toString());
-            entry.putUUID("network", id);
-            members.add(entry);
-        });
-        result.put("members", members);
+    private boolean loaded(ChunkPos c) { return !unloading.contains(c) && level.getChunkSource().getChunkNow(c.x,c.z)!=null; }
+    private boolean loaded(BlockPos p) { return loaded(new ChunkPos(p)); }
+    private static Set<ChunkPos> nearbyChunks(BlockPos p) {
+        var result=new HashSet<ChunkPos>();result.add(new ChunkPos(p));
+        for(Direction d:Direction.values())result.add(new ChunkPos(p.relative(d)));
         return result;
     }
-
-    /** Call at end of server-level tick. Batch changes before computing components. */
+    private void index(Key k) {
+        var keys=knownAt.computeIfAbsent(k.pos(),p->new HashSet<>());
+        boolean first=keys.isEmpty();keys.add(k);
+        if(first)for(var c:nearbyChunks(k.pos())) {
+            watched.computeIfAbsent(c,x->new HashSet<>()).add(k.pos());
+            // No initial observed value: first tick performs a reconciliation even if dormant.
+        }
+    }
+    private void unindex(Key k) {
+        var keys=knownAt.get(k.pos());if(keys==null)return;keys.remove(k);
+        if(!keys.isEmpty())return;knownAt.remove(k.pos());
+        for(var c:nearbyChunks(k.pos())) {var positions=watched.get(c);if(positions!=null){positions.remove(k.pos());if(positions.isEmpty()){watched.remove(c);observed.remove(c);unloading.remove(c);}}}
+    }
+    public ConduitNetwork networkAt(BlockPos pos,ResourceLocation type) { return networks.get(graph.id(new Key(pos,type))); }
+    public CompoundTag networkStats(BlockPos pos,ResourceLocation type) {
+        var id=graph.id(new Key(pos,type));if(id==null)return new CompoundTag();
+        var tag=stats(id).save();var n=networks.get(id);tag.putInt("members",graph.members(id).size());
+        tag.putInt("loadedMembers",n==null?0:n.conduits().size());
+        tag.putInt("connections",n==null?0:n.connections().size());tag.putInt("maxPathHops",settings.maxPathHops());tag.putBoolean("experimentalTransfers",settings.enableExperimentalTransfers());return tag;
+    }
+    private NetworkStats stats(UUID id) { return saved.stats.computeIfAbsent(id,NetworkStats::new); }
+    private void touch(UUID id) { if(id!=null){changedNetworks.add(id);saved.setDirty();} }
+    private void queue(BlockPos p) { dirty.add(p.immutable());for(Direction d:Direction.values())dirty.add(p.relative(d)); }
+    /** Ignore unrelated block events before adding work. Coalesce all relevant changes for this tick. */
+    public void blockChanged(BlockPos pos) {
+        if(knownAt.containsKey(pos)){queue(pos);return;}
+        for(Direction d:Direction.values())if(knownAt.containsKey(pos.relative(d))){queue(pos);return;}
+        var chunk=level.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4);
+        if(chunk!=null&&chunk.getBlockState(pos).hasBlockEntity()&&!access.conduitsAt(level,pos).isEmpty())queue(pos);
+    }
+    /** Compatibility entry points. The manager also watches chunk availability without force-loading. */
+    public void chunkLoaded(ChunkPos chunk,Collection<BlockPos> positions,CompoundTag state) {
+        unloading.remove(chunk);
+        for(var p:positions)queue(p);for(var p:watched.getOrDefault(chunk,Set.of()))queue(p);
+    }
+    public void chunkUnloaded(ChunkPos chunk) {
+        if(watched.containsKey(chunk))unloading.add(chunk);
+        for(var p:watched.getOrDefault(chunk,Set.of()))queue(p);
+    }
+    public CompoundTag chunkState(ChunkPos chunk) {
+        var tag=new CompoundTag();var list=new net.minecraft.nbt.ListTag();
+        for(var p:watched.getOrDefault(chunk,Set.of()))if(new ChunkPos(p).equals(chunk))for(var k:knownAt.getOrDefault(p,Set.of())){
+            var t=new CompoundTag();t.putLong("pos",p.asLong());t.putString("type",k.type().toString());t.putUUID("network",graph.id(k));list.add(t);
+        }
+        tag.put("members",list);return tag;
+    }
+    private void pollChunks() {
+        for(var entry:watched.entrySet()) {
+            var chunk=entry.getKey();
+            boolean present=level.getChunkSource().getChunkNow(chunk.x,chunk.z)!=null;
+            if(!present)unloading.remove(chunk); // a subsequent observed load can recover even if a callback is missed
+            boolean now=present&&!unloading.contains(chunk);Boolean before=observed.put(chunk,now);
+            if(before==null||before!=now)for(var p:entry.getValue())queue(p);
+        }
+    }
+    private void suspend(Key k) {
+        var prev=live.remove(k);if(prev!=null)access.assign(prev,null);
+        endpointFaces.remove(k);if(graph.setActive(k,false))touch(graph.id(k));
+    }
+    private void remove(Key k) {
+        var id=graph.id(k);var neighbors=graph.neighbors(k);suspend(k);graph.remove(k);unindex(k);touch(id);
+        for(var neighbor:neighbors)touch(graph.id(neighbor));
+    }
+    private void merge(Key a,Key b) {
+        var x=graph.id(a);var y=graph.id(b);if(!graph.connect(a,b))return;
+        var winner=graph.id(a);touch(winner);
+        if(!Objects.equals(x,y)) {
+            var loser=winner.equals(x)?y:x;var old=saved.stats.remove(loser);if(old!=null)stats(winner).absorb(old);touch(loser);
+        }
+    }
+    private Set<Key> reconcile() {
+        if(dirty.isEmpty())return Set.of();
+        var pending=dirty.stream().sorted(Comparator.comparingLong(BlockPos::asLong)).toList();dirty.clear();
+        var affected=new HashSet<Key>();
+        for(var p:pending) {
+            var old=new HashSet<>(knownAt.getOrDefault(p,Set.of()));
+            if(!loaded(p)){for(var k:old)suspend(k);continue;}
+            var found=new HashMap<Key,IConduit>();
+            for(var c:access.conduitsAt(level,p))found.put(new Key(p,c.conduitType()),c);
+            for(var k:old)if(!found.containsKey(k))remove(k);
+            for(var k:found.keySet().stream().sorted(KEY_ORDER).toList()) {
+                var c=found.get(k);var before=live.put(k,c);
+                if(!graph.contains(k)){graph.add(k,true);index(k);touch(graph.id(k));}
+                else if(graph.setActive(k,true))touch(graph.id(k));
+                if(before!=c){if(before!=null)access.assign(before,null);touch(graph.id(k));}
+                affected.add(k);
+            }
+        }
+        // Add newly valid edges first; then remove obsolete edges. Dormant edges are preserved.
+        var ordered=affected.stream().sorted(KEY_ORDER).toList();
+        for(var k:ordered)for(Direction d:Direction.values()) {
+            var n=new Key(k.pos().relative(d),k.type());var other=live.get(n);
+            if(other!=null&&access.connects(live.get(k),other,d))merge(k,n);
+        }
+        for(var k:ordered)for(Direction d:Direction.values()) {
+            var n=new Key(k.pos().relative(d),k.type());var other=live.get(n);
+            if(other!=null&&!access.connects(live.get(k),other,d)&&graph.disconnect(k,n)){touch(graph.id(k));touch(graph.id(n));}
+        }
+        updateViews();return affected;
+    }
+    private void updateViews() {
+        for(var id:changedNetworks) {
+            var members=graph.members(id);
+            if(members.isEmpty()){networks.remove(id);saved.stats.remove(id);continue;}
+            var parts=members.stream().sorted(KEY_ORDER).map(live::get).filter(Objects::nonNull).toList();
+            stats(id).topologyChanged();
+            if(parts.isEmpty()){networks.remove(id);continue;}
+            var network=networks.computeIfAbsent(id,x->new ConduitNetwork(x,parts));network.conduits(parts);
+            var type=parts.getFirst().conduitType();
+            network.route((a,b)->route(id,new Key(a.pos().relative(a.direction()),type),new Key(b.pos().relative(b.direction()),type)));
+            for(var c:parts)access.assign(c,network);
+        }
+        changedNetworks.clear();
+    }
+    private boolean route(UUID id,Key a,Key b) {
+        long start=System.nanoTime();var before=graph.metrics();
+        var result=graph.route(a,b,settings.maxPathHops(),settings.maxVisited());
+        stats(id).route(System.nanoTime()-start,before,graph.metrics());return result.reachable();
+    }
+    private void availability(IConduit c,Direction side,boolean value) {
+        if(c instanceof ConduitPart part)part.publishConnectionAvailability(side,value);else c.connectionAvailable(side,value);
+    }
+    private void reportFailure(RuntimeException e) {
+        long tick=level.getGameTime();if(tick>=nextErrorLog){nextErrorLog=tick+200;Constants.LOG.error("Conduit capability operation failed; inspect endpoint and adapter",e);}
+    }
+    private void updateEndpoints(Set<Key> changed) {
+        var current=new HashMap<UUID,List<IConnection<?>>>();long tick=level.getGameTime();
+        for(var entry:live.entrySet()) {
+            var k=entry.getKey();var c=entry.getValue();var id=graph.id(k);var network=networks.get(id);if(network==null)continue;
+            var known=endpointFaces.computeIfAbsent(k,x->EnumSet.noneOf(Direction.class));
+            boolean full=changed.contains(k)||Math.floorMod(k.hashCode(),settings.refreshTicks())==Math.floorMod(tick,settings.refreshTicks());
+            var directions=full?EnumSet.allOf(Direction.class):EnumSet.copyOf(known);
+            for(var side:directions) {
+                var target=k.pos().relative(side);Collection<IConnection<?>> found=List.of();
+                if(loaded(target)) {
+                    long scanStart=System.nanoTime();
+                    try {found=access.connections(network,c,target,side.getOpposite());}catch(RuntimeException e){reportFailure(e);}
+                    finally {stats(id).endpoint(System.nanoTime()-scanStart);}
+                }
+                boolean available=!found.isEmpty();if(available){known.add(side);current.computeIfAbsent(id,x->new ArrayList<>()).addAll(found);}else known.remove(side);
+                availability(c,side,available);
+            }
+        }
+        // Capabilities are only retained until the next level tick; stale wrappers cannot survive unload/replacement.
+        for(var n:networks.values())n.connections(current.getOrDefault(n.id(),List.of()));
+    }
     public void tick() {
-        if (!dirty.isEmpty() || rebuild) {
-            Set<BlockPos> pending = Set.copyOf(dirty);
-            dirty.clear();
-            rebuild = false;
-            for (BlockPos pos : pending) {
-                if (!loaded(pos)) continue;
-                Map<Key, IConduit> found = new HashMap<>();
-                for (IConduit conduit : access.conduitsAt(level, pos)) {
-                    found.put(new Key(pos, conduit.conduitType()), conduit);
-                }
-                live.keySet().removeIf(k -> k.pos().equals(pos) && !found.containsKey(k));
-                ids.keySet().removeIf(k -> k.pos().equals(pos) && !found.containsKey(k));
-                live.putAll(found);
-            }
-            live.keySet().removeIf(k -> !loaded(k.pos()));
-            ids.keySet().retainAll(live.keySet());
-            Map<UUID, Integer> sizes = new HashMap<>();
-            ids.values().forEach(id -> sizes.merge(id, 1, Integer::sum));
-            Set<Key> unseen = new HashSet<>(live.keySet());
-            List<List<Key>> components = new ArrayList<>();
-            while (!unseen.isEmpty()) {
-                Key first = unseen.iterator().next();
-                unseen.remove(first);
-                ArrayDeque<Key> queue = new ArrayDeque<>();
-                queue.add(first);
-                List<Key> component = new ArrayList<>();
-                while (!queue.isEmpty()) {
-                    Key key = queue.removeFirst();
-                    component.add(key);
-                    for (Direction direction : Direction.values()) {
-                        Key next = new Key(key.pos().relative(direction), key.type());
-                        if (!unseen.contains(next) || !loaded(next.pos())) continue;
-                        if (access.connects(live.get(key), live.get(next), direction)
-                            && access.connects(live.get(next), live.get(key), direction.getOpposite())) {
-                            unseen.remove(next);
-                            queue.addLast(next);
-                        }
-                    }
-                }
-                components.add(component);
-            }
-            components.sort(Comparator.<List<Key>>comparingInt(List::size).reversed());
-            Set<UUID> claimed = new HashSet<>();
-            networks.clear();
-            for (List<Key> component : components) {
-                UUID id = component.stream().map(ids::get).filter(Objects::nonNull)
-                    .filter(candidate -> !claimed.contains(candidate)).distinct()
-                    .max(Comparator.<UUID>comparingInt(candidate -> sizes.getOrDefault(candidate, 0))
-                        .thenComparing(Comparator.naturalOrder())).orElseGet(UUID::randomUUID);
-                claimed.add(id);
-                ConduitNetwork network = new ConduitNetwork(id, component.stream().map(live::get).toList());
-                for (Key key : component) {
-                    ids.put(key, id);
-                    networks.put(key, network);
-                    access.assign(live.get(key), network);
-                }
-                List<IConnection<?>> connections = new ArrayList<>();
-                for (Key key : component) {
-                    IConduit conduit = live.get(key);
-                    for (Direction side : Direction.values()) {
-                        BlockPos target = key.pos().relative(side);
-                        Collection<IConnection<?>> adjacent = loaded(target)
-                                ? access.connections(network, conduit, target, side.getOpposite())
-                                : List.of();
-                        if (conduit instanceof o41i.uc.api.conduit.ConduitPart part) {
-                            part.publishConnectionAvailability(side, !adjacent.isEmpty());
-                        } else {
-                            conduit.connectionAvailable(side, !adjacent.isEmpty());
-                        }
-                        connections.addAll(adjacent);
-                    }
-                }
-                network.connections(connections);
-            }
+        pollChunks();var changed=reconcile();updateEndpoints(changed);
+        if(settings.enableExperimentalTransfers()) for(var n:networks.values()) {
+            if(n.connections().isEmpty())continue;long start=System.nanoTime();
+            try{ConduitTransfer.transfer(n);}catch(RuntimeException e){reportFailure(e);}
+            finally{stats(n.id()).transfer(System.nanoTime()-start,n.takeTransferred());}
         }
-
-        Set<ConduitNetwork> currentNetworks = new HashSet<>(networks.values());
-        for (ConduitNetwork network : currentNetworks) ConduitTransfer.transfer(network);
-        for (IConduit conduit : live.values()) conduit.finishTransferTick();
-        if (level.getGameTime() % 20 == 0) {
-            for (IConduit conduit : live.values()) {
-                conduit.finishTransferWindow();
-                conduit.publishTransferRate();
-            }
-        }
+        for(var c:live.values())c.finishTransferTick();
+        if(level.getGameTime()%20==0)for(var c:live.values()){c.finishTransferWindow();c.publishTransferRate();}
+        if(level.getGameTime()%settings.flushTicks()==0&&!networks.isEmpty())saved.setDirty();
     }
 }

@@ -18,6 +18,7 @@ import o41i.uc.api.block.DebugUniversalMachineBlock;
 import o41i.uc.api.block.MultipartConduitBlock;
 import o41i.uc.api.blockentity.ConduitBlockEntity;
 import o41i.uc.api.item.ConduitItem;
+import o41i.uc.api.item.NetworkProbeItem;
 import o41i.uc.api.kind.EnergyKindConduit;
 import o41i.uc.api.kind.FluidKindConduit;
 import o41i.uc.api.kind.IConduitKind;
@@ -51,6 +52,7 @@ public class Api {
     public static Holder<Item> MANA_CONDUIT;
     public static Holder<Item> AE2_CONDUIT;
     public static Holder<Item> RS_CONDUIT;
+    public static Holder<Item> NETWORK_PROBE;
     public static Holder<CreativeModeTab> MAIN;
 
     public static synchronized void init() {
@@ -92,6 +94,7 @@ public class Api {
         if (MANA != null) MANA_CONDUIT = registerItem("mana_conduit", () -> new ConduitItem(MANA.value()));
         if (AE2 != null) AE2_CONDUIT = registerItem("ae2_conduit", () -> new ConduitItem(AE2.value()));
         if (RS != null) RS_CONDUIT = registerItem("rs_conduit", () -> new ConduitItem(RS.value()));
+        NETWORK_PROBE = registerItem("network_probe", () -> new NetworkProbeItem(new Item.Properties().stacksTo(1)));
 
         MAIN = Services.PLATFORM.register(
                 Registries.CREATIVE_MODE_TAB, id("main"),
@@ -105,6 +108,7 @@ public class Api {
                             CONDUIT_TYPES_REGISTRY.keySet().stream().sorted()
                                     .filter(type -> !type.equals(id("items")) && !type.equals(id("fluids")) && !type.equals(id("energy")))
                                     .map(ConduitItem::stackFor).forEach(output::accept);
+                            output.accept(NETWORK_PROBE.value());
                             if (DEBUG_MACHINE_ITEM != null) output.accept(DEBUG_MACHINE_ITEM.value());
                         })
                         .build());

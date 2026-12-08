@@ -7,154 +7,32 @@ import net.minecraftforge.fluids.capability.IFluidHandler;
 import o41i.uc.api.capability.IStorageCap;
 import o41i.uc.api.capability.UniStack;
 
+/** Common fluid transport currently carries a raw Fluid, not a full variant.
+ * Refuse metadata-bearing fluids rather than silently stripping their identity. */
 public class ForgeFluidCap implements IStorageCap<Fluid> {
-
-    private final IFluidHandler _storage;
-
-    public ForgeFluidCap(IFluidHandler storage) {
-        this._storage = storage;
+    private final IFluidHandler storage;
+    public ForgeFluidCap(IFluidHandler storage){this.storage=storage;}
+    private boolean valid(int slot){return slot>=0&&slot<storage.getTanks();}
+    private static boolean supported(FluidStack stack){return !stack.isEmpty()&&!stack.hasTag();}
+    private static UniStack<Fluid> wrap(FluidStack stack){return supported(stack)?wrap(stack.getFluid(),stack.getAmount()):UniStack.EMPTY();}
+    private static UniStack<Fluid> wrap(Fluid fluid,long amount){return fluid==Fluids.EMPTY||amount<=0?UniStack.EMPTY():new UniStack<>(fluid,f->amount,f->f==Fluids.EMPTY);}
+    @Override public int getSlotsCount(){return storage.getTanks();}
+    @Override public UniStack<Fluid> getStack(int slot){return valid(slot)?wrap(storage.getFluidInTank(slot)):UniStack.EMPTY();}
+    private FluidStack insertion(int slot,UniStack<Fluid> stack){
+        if(!valid(slot)||stack==null||stack.isEmpty())return null;
+        var current=storage.getFluidInTank(slot);
+        if(!current.isEmpty()&&(!supported(current)||current.getFluid()!=stack.stack))return null;
+        int count=(int)Math.min(stack.getAmount(),Math.max(0,storage.getTankCapacity(slot)-current.getAmount()));
+        if(count<=0)return null;var request=new FluidStack(stack.stack,count);
+        return storage.isFluidValid(slot,request)?request:null;
     }
-
-    private boolean isValidSlot(int slot) {
-        return slot >= 0 && slot < this._storage.getTanks();
+    private FluidStack extraction(int slot,UniStack<Fluid> stack){
+        if(!valid(slot)||stack==null||stack.isEmpty())return null;var current=storage.getFluidInTank(slot);
+        if(!supported(current)||current.getFluid()!=stack.stack)return null;
+        int count=(int)Math.min(stack.getAmount(),current.getAmount());return count<=0?null:new FluidStack(current.getFluid(),count);
     }
-
-    private static UniStack<Fluid> wrap(Fluid fluid, long amount) {
-        if (fluid == Fluids.EMPTY || amount <= 0) {
-            return UniStack.EMPTY();
-        }
-
-        return new UniStack<>(
-                fluid,
-                f -> amount,
-                f -> f == Fluids.EMPTY
-        );
-    }
-
-    private static UniStack<Fluid> wrap(FluidStack stack) {
-        if (stack.isEmpty()) {
-            return UniStack.EMPTY();
-        }
-
-        return wrap(stack.getFluid(), stack.getAmount());
-    }
-
-    @Override
-    public int getSlotsCount() {
-        return this._storage.getTanks();
-    }
-
-    @Override
-    public UniStack<Fluid> getStack(int slot) {
-        if (!isValidSlot(slot)) {
-            return UniStack.EMPTY();
-        }
-
-        return wrap(this._storage.getFluidInTank(slot));
-    }
-
-    @Override
-    public long simulateInsert(int slot, UniStack<Fluid> stack) {
-        if (!isValidSlot(slot) || stack == null || stack.isEmpty()) return 0;
-        var resource = new FluidStack(stack.stack, (int) Math.min(stack.getAmount(), Integer.MAX_VALUE));
-        if (!this._storage.isFluidValid(slot, resource)) return 0;
-        var current = this._storage.getFluidInTank(slot);
-        if (!current.isEmpty() && !current.isFluidEqual(resource)) return 0;
-        return this._storage.fill(resource, IFluidHandler.FluidAction.SIMULATE);
-    }
-
-    @Override
-    public long simulateExtract(int slot, UniStack<Fluid> stack) {
-        if (!isValidSlot(slot) || stack == null || stack.isEmpty()) return 0;
-        var current = this._storage.getFluidInTank(slot);
-        if (current.isEmpty() || current.getFluid() != stack.stack) return 0;
-        var requested = new FluidStack(current, (int) Math.min(stack.getAmount(), current.getAmount()));
-        return this._storage.drain(requested, IFluidHandler.FluidAction.SIMULATE).getAmount();
-    }
-
-    @Override
-    public UniStack<Fluid> insert(
-            int slot,
-            UniStack<Fluid> stack
-    ) {
-        if (!isValidSlot(slot)) {
-            return UniStack.EMPTY();
-        }
-
-        if (stack == null || stack.isEmpty()
-                || stack.getAmount() <= 0) {
-            return UniStack.EMPTY();
-        }
-
-        var current = this._storage.getFluidInTank(slot);
-
-        int amount = (int) Math.min(
-                stack.getAmount(),
-                Integer.MAX_VALUE
-        );
-
-        var resource = new FluidStack(stack.stack, amount);
-
-        if (!this._storage.isFluidValid(slot, resource)) {
-            return UniStack.EMPTY();
-        }
-
-        if (!current.isEmpty() && !current.isFluidEqual(resource)) {
-            return UniStack.EMPTY();
-        }
-
-        int available = this._storage.getTankCapacity(slot)
-                - current.getAmount();
-
-        amount = Math.min(amount, available);
-
-        if (amount <= 0) {
-            return UniStack.EMPTY();
-        }
-
-        resource.setAmount(amount);
-
-        int inserted = this._storage.fill(
-                resource,
-                IFluidHandler.FluidAction.EXECUTE
-        );
-
-        return wrap(stack.stack, inserted);
-    }
-
-    @Override
-    public UniStack<Fluid> extract(
-            int slot,
-            UniStack<Fluid> stack
-    ) {
-        if (!isValidSlot(slot)) {
-            return UniStack.EMPTY();
-        }
-
-        if (stack == null || stack.isEmpty()
-                || stack.getAmount() <= 0) {
-            return UniStack.EMPTY();
-        }
-
-        var current = this._storage.getFluidInTank(slot);
-
-        if (current.isEmpty() || current.getFluid() != stack.stack) {
-            return UniStack.EMPTY();
-        }
-
-        int amount = (int) Math.min(
-                stack.getAmount(),
-                current.getAmount()
-        );
-
-        // Preserve the original fluid's NBT.
-        var resource = new FluidStack(current, amount);
-
-        var extracted = this._storage.drain(
-                resource,
-                IFluidHandler.FluidAction.EXECUTE
-        );
-
-        return wrap(extracted);
-    }
+    @Override public long simulateInsert(int slot,UniStack<Fluid> stack){var request=insertion(slot,stack);return request==null?0:Math.min(request.getAmount(),storage.fill(request,IFluidHandler.FluidAction.SIMULATE));}
+    @Override public long simulateExtract(int slot,UniStack<Fluid> stack){var request=extraction(slot,stack);if(request==null)return 0;var result=storage.drain(request,IFluidHandler.FluidAction.SIMULATE);return supported(result)&&result.getFluid()==request.getFluid()?Math.min(request.getAmount(),result.getAmount()):0;}
+    @Override public UniStack<Fluid> insert(int slot,UniStack<Fluid> stack){var request=insertion(slot,stack);return request==null?UniStack.EMPTY():wrap(stack.stack,storage.fill(request,IFluidHandler.FluidAction.EXECUTE));}
+    @Override public UniStack<Fluid> extract(int slot,UniStack<Fluid> stack){var request=extraction(slot,stack);return request==null?UniStack.EMPTY():wrap(storage.drain(request,IFluidHandler.FluidAction.EXECUTE));}
 }

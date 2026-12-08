@@ -104,7 +104,7 @@ Build artifacts are generated in each loader module's `build/libs` directory:
 - `neoforge` - NeoForge capabilities and registration
 - `buildSrc` - shared Gradle conventions
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for implementation details and extension guidance.
+See [ARCHITECTURE.md](docs/ARCHITECTURE.md) for implementation details and extension guidance.
 
 ## Contributing
 
