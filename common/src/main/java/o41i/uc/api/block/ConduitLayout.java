@@ -197,8 +197,8 @@ public final class ConduitLayout {
             if (!loaded.contains(side) || conduit == null || conduit.connectionDisconnected(side)) {
                 return Connection.NONE;
             }
-            Set<ResourceLocation> neighbors = conduitNeighbors.get(side);
-            return neighbors != null && neighbors.contains(type) ? Connection.CONDUIT : Connection.NONE;
+            return resolveConnection(true, conduitNeighbors.get(side), type,
+                    conduit.connectionAvailable(side), conduit.connectionMode(side));
         }));
     }
 

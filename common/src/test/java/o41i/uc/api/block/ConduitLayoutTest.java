@@ -64,6 +64,22 @@ class ConduitLayoutTest {
     }
 
     @Test
+    @DisplayName("A published machine connection renders a visible port with its configured mode")
+    void publishedMachineAvailabilityCreatesRenderedPort() {
+        for (var mode : ConnectionMode.values()) {
+            var link = resolveConnection(true, null, ENERGY, true, mode);
+            var geometry = build(TYPES, List.of(ENERGY), (type, side) ->
+                    type.equals(ENERGY) && side == Direction.UP ? link : Connection.NONE);
+            var port = connector(geometry, Direction.UP).ports().getFirst();
+            assertEquals(ENERGY, port.type());
+            assertEquals(mode, port.mode());
+        }
+
+        assertTrue(build(TYPES, List.of(ENERGY), (type, side) ->
+                resolveConnection(true, null, type, false, ConnectionMode.IMPORT)).connectors().isEmpty());
+    }
+
+    @Test
     @DisplayName("A layout with no installed conduit parts has no pipes, connectors, collision shape, or selectable target")
     void noPartsMeansNoGeometryOrConnectors() {
         var geometry = build(TYPES, List.of(), (type, side) -> IMPORT);
