@@ -6,6 +6,7 @@ import net.minecraft.world.phys.AABB;
 import o41i.uc.Constants;
 import o41i.uc.api.conduit.ConnectionMode;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.DisplayName;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -13,6 +14,7 @@ import java.util.List;
 import static o41i.uc.api.block.ConduitLayout.*;
 import static org.junit.jupiter.api.Assertions.*;
 
+@DisplayName("Conduit lane sizing, spacing, and block-boundary geometry")
 class ConduitThicknessTest {
     private static final double PIPE_DIAMETER = 1.6 / 16;
     private static final int SLOT_COUNT = 9;
@@ -25,6 +27,7 @@ class ConduitThicknessTest {
     private static final double EPS = 1e-10;
 
     @Test
+    @DisplayName("Every supported registry size uses the same fixed pipe diameter for each conduit hub")
     void everyConduitUsesTheSameFixedDiameter() {
         assertThrows(IllegalArgumentException.class, () -> targetDiameter(0));
         for (int count = 1; count <= 81; count++) {
@@ -42,6 +45,7 @@ class ConduitThicknessTest {
     }
 
     @Test
+    @DisplayName("Lane centers are evenly recalculated over the full block and every hub remains in bounds")
     void laneCentersAreRecalculatedAcrossTheFullBlockWithoutLeavingTheBlock() {
         var types = allTypes(81);
         var geometry = build(types, types, (type, side) -> Connection.NONE);
@@ -60,6 +64,7 @@ class ConduitThicknessTest {
     }
 
     @Test
+    @DisplayName("All 81 reserved lanes have distinct, adequately spaced cross-sections with no volume overlap")
     void allEightyOneReservedLanesHaveUniqueSeparatedCrossSections() {
         var types = allTypes(81);
         var geometry = build(types, types, (type, side) -> Connection.NONE);
@@ -87,6 +92,7 @@ class ConduitThicknessTest {
     }
 
     @Test
+    @DisplayName("At maximum registry capacity, connected pipe arms remain separated on each of the six faces")
     void fullCapacityRunsStaySeparatedOnEveryFace() {
         var types = allTypes(81);
         for (Direction connectedSide : Direction.values()) {
@@ -108,6 +114,7 @@ class ConduitThicknessTest {
     }
 
     @Test
+    @DisplayName("Built-in lane locations remain stable when other conduit types are absent from registration")
     void builtInLanePositionsDoNotDependOnInstalledOrRegisteredTypes() {
         var fullRegistry = build(TYPES, TYPES, (type, side) -> Connection.NONE);
         for (var type : TYPES) {
@@ -118,6 +125,7 @@ class ConduitThicknessTest {
     }
 
     @Test
+    @DisplayName("Each built-in conduit hub is centered at its documented reserved three-axis slot")
     void builtInLaneCentersMatchTheirReservedSlotCoordinates() {
         var geometry = build(TYPES, TYPES, (type, side) -> Connection.NONE);
         for (int i = 0; i < TYPES.size(); i++) {
@@ -135,6 +143,7 @@ class ConduitThicknessTest {
     }
 
     @Test
+    @DisplayName("Connecting or disconnecting any face does not resize or shift the conduit lane")
     void connectedAndDisconnectedFacesNeverResizeOrMoveLanes() {
         for (Direction side : Direction.values()) {
             var disconnected = build(TYPES, TYPES, (type, face) -> Connection.NONE);
@@ -152,6 +161,7 @@ class ConduitThicknessTest {
     }
 
     @Test
+    @DisplayName("Maximum-capacity machine-port housings, arms, sockets, collars, and supports stay inside the block")
     void allReservedMachinePortGeometryRemainsInsideItsBlock() {
         var types = allTypes(81);
         var machineLink = new Connection(Link.MACHINE, ConnectionMode.IMPORT);
@@ -171,6 +181,7 @@ class ConduitThicknessTest {
     }
 
     @Test
+    @DisplayName("Opposite conduit endpoints use identical transverse lane coordinates and meet the correct block boundary")
     void oppositeConduitEndsUseMatchingFixedLanes() {
         for (Direction side : Direction.values()) {
             var left = build(TYPES, TYPES, (type, face) -> face == side ? LINK : Connection.NONE);
@@ -197,6 +208,7 @@ class ConduitThicknessTest {
     }
 
     @Test
+    @DisplayName("Third-party lanes have stable registry-order-independent slots and remain disjoint")
     void addonLanesUseStableReservedSlotsAndRemainDisjoint() {
         var first = ResourceLocation.fromNamespaceAndPath("aaa", "pipe");
         var second = ResourceLocation.fromNamespaceAndPath("zzz", "pipe");
@@ -219,6 +231,7 @@ class ConduitThicknessTest {
     }
 
     @Test
+    @DisplayName("Registration beyond the 81 available fixed lanes is rejected rather than creating overlapping geometry")
     void fixedSlotsRejectMoreTypesThanCanFitWithoutOverlap() {
         var registered = new ArrayList<ResourceLocation>();
         for (int i = 0; i <= 81; i++) {

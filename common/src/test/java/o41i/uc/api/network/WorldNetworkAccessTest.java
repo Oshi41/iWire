@@ -10,10 +10,12 @@ import o41i.uc.api.capability.DebugMachineStorage;
 import o41i.uc.api.conduit.ConnectionMode;
 import o41i.uc.api.conduit.IConduit;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.DisplayName;
 import java.util.List;
 import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
+@DisplayName("World-backed connection discovery and endpoint descriptors")
 class WorldNetworkAccessTest {
     private static IConduit conduit(){return new IConduit() {
         @Override public Level getLevel(){return null;}
@@ -22,10 +24,14 @@ class WorldNetworkAccessTest {
         @Override public boolean canConnect(Direction d){return true;}
         @Override public void tick(Level l,BlockPos p,BlockState s,BlockEntity e){}
     };}
-    @Test void refusesLookupWithoutServerLevel(){
+    @Test
+    @DisplayName("Connection discovery returns no endpoints when the conduit has no server-level context")
+    void refusesLookupWithoutServerLevel(){
         assertTrue(new WorldNetworkAccess().connections(null,conduit(),BlockPos.ZERO.above(),Direction.DOWN).isEmpty());
     }
-    @Test void slotDescriptorPreservesTargetSideModeAndNetwork(){
+    @Test
+    @DisplayName("Discovered slot descriptors retain the target position, face, mode, priority, network, and storage adapter")
+    void slotDescriptorPreservesTargetSideModeAndNetwork(){
         var c=conduit();var network=new ConduitNetwork(UUID.randomUUID(),List.of(c));c.network=network;c.priority=7;
         var links=WorldNetworkAccess.slots(c,BlockPos.ZERO.above(),Direction.DOWN,DebugMachineStorage.INSTANCE,ConnectionMode.EXPORT);
         assertEquals(1,links.size());var link=links.iterator().next();

@@ -1,6 +1,7 @@
 package o41i.uc.client;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.DisplayName;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -12,7 +13,9 @@ import static org.junit.jupiter.api.Assertions.*;
 class ConnectorTextureTest {
     private static final String ROOT = "/assets/universal_conduits/textures/block/";
 
-    @Test void bothMarkersAreSixteenPixelCutoutSprites() throws IOException {
+    @Test
+    @DisplayName("Both connector marker textures are readable 16x16 cutout sprites with visible ink and transparent borders")
+    void bothMarkersAreSixteenPixelCutoutSprites() throws IOException {
         for (String name : new String[]{"connector_arrow", "connector_disabled"}) {
             BufferedImage image = load(name);
             assertEquals(16, image.getWidth());
@@ -30,7 +33,9 @@ class ConnectorTextureTest {
         }
     }
 
-    @Test void arrowPointsTowardDecreasingV() throws IOException {
+    @Test
+    @DisplayName("The arrow texture has a broad head toward decreasing V and a narrower visible shaft toward increasing V")
+    void arrowPointsTowardDecreasingV() throws IOException {
         BufferedImage arrow = load("connector_arrow");
         // A broad white head at low V and a narrow shaft at high V. The renderer
         // reverses V when a positive-coordinate direction is needed.
@@ -40,7 +45,9 @@ class ConnectorTextureTest {
         assertFalse(isBright(arrow.getRGB(4, 11)));
     }
 
-    @Test void disabledMarkerHasTwoCrossingDiagonalsNotAnArrow() throws IOException {
+    @Test
+    @DisplayName("The disabled connector marker displays two crossing diagonals without an arrow-shaped tip")
+    void disabledMarkerHasTwoCrossingDiagonalsNotAnArrow() throws IOException {
         BufferedImage cross = load("connector_disabled");
         assertTrue(isBright(cross.getRGB(5, 5)));
         assertTrue(isBright(cross.getRGB(10, 5)));

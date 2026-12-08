@@ -6,12 +6,14 @@ import net.minecraft.world.phys.Vec3;
 import o41i.uc.Constants;
 import o41i.uc.api.conduit.ConnectionMode;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.DisplayName;
 
 import java.util.*;
 
 import static o41i.uc.api.block.ConduitLayout.*;
 import static org.junit.jupiter.api.Assertions.*;
 
+@DisplayName("Conduit geometry and collision cache invalidation")
 class ConduitLayoutCacheTest {
     private static final List<ResourceLocation> TYPES = List.of("ae2", "chemical", "energy",
             "essence", "fluids", "heat", "items", "mana", "rs").stream()
@@ -20,7 +22,9 @@ class ConduitLayoutCacheTest {
     private static final Connection EXPORT = new Connection(Link.MACHINE, ConnectionMode.EXPORT);
     private static final Connection OFF = new Connection(Link.MACHINE, ConnectionMode.NONE);
 
-    @Test void repeatedQueriesReuseGeometryAndShape() {
+    @Test
+    @DisplayName("Repeated equivalent snapshots reuse the same computed geometry and collision shape")
+    void repeatedQueriesReuseGeometryAndShape() {
         var cache = new LayoutCache();
         var state = snapshot(TYPES, TYPES, (t, d) -> d == Direction.NORTH ? IMPORT : Connection.NONE);
         var geometry = cache.geometry(state);
@@ -32,7 +36,9 @@ class ConduitLayoutCacheTest {
         }
     }
 
-    @Test void modeChangesRefreshArrowsWithoutRebuildingCollision() {
+    @Test
+    @DisplayName("Changing import, export, or disabled mode updates connector state while reusing unchanged collision")
+    void modeChangesRefreshArrowsWithoutRebuildingCollision() {
         for (var side : Direction.values()) {
             var cache = new LayoutCache();
             var start = snapshot(TYPES, TYPES, (t, d) -> d == side ? IMPORT : Connection.NONE);
@@ -45,7 +51,9 @@ class ConduitLayoutCacheTest {
         }
     }
 
-    @Test void addingOrRemovingTypeInvalidatesGeometryAndCollision() {
+    @Test
+    @DisplayName("Adding an installed conduit type invalidates geometry and collision while old snapshots remain unchanged")
+    void addingOrRemovingTypeInvalidatesGeometryAndCollision() {
         var cache = new LayoutCache();
         var first = snapshot(TYPES, TYPES.subList(0, 3), (t, d) -> Connection.CONDUIT);
         var second = snapshot(TYPES, TYPES.subList(0, 4), (t, d) -> Connection.CONDUIT);
@@ -57,7 +65,9 @@ class ConduitLayoutCacheTest {
         assertEquals(3, cache.geometry(first).pipes().size());
     }
 
-    @Test void changingNeighborOrAvailabilityInvalidatesCollision() {
+    @Test
+    @DisplayName("Changing conduit adjacency or machine-port availability invalidates collision only when geometry changes")
+    void changingNeighborOrAvailabilityInvalidatesCollision() {
         for (var side : Direction.values()) {
             var cache = new LayoutCache();
             for (var oldLink : List.of(Connection.NONE, Connection.CONDUIT, IMPORT)) {
@@ -70,7 +80,9 @@ class ConduitLayoutCacheTest {
         }
     }
 
-    @Test void registryChangesInvalidateEvenIfInstalledTypesStayTheSame() {
+    @Test
+    @DisplayName("Registry membership changes invalidate the cached shape even when installed types are unchanged")
+    void registryChangesInvalidateEvenIfInstalledTypesStayTheSame() {
         var cache = new LayoutCache();
         var first = snapshot(TYPES, TYPES, (t, d) -> Connection.CONDUIT);
         var extra = new ArrayList<>(TYPES);
@@ -79,7 +91,9 @@ class ConduitLayoutCacheTest {
         assertFalse(cache.shape(first) == cache.shape(second));
     }
 
-    @Test void iterationOrderDoesNotInvalidateCache() {
+    @Test
+    @DisplayName("Equivalent registry contents in a different iteration order reuse the same cached geometry")
+    void iterationOrderDoesNotInvalidateCache() {
         var cache = new LayoutCache();
         var reversed = new ArrayList<>(TYPES);
         Collections.reverse(reversed);
@@ -88,14 +102,18 @@ class ConduitLayoutCacheTest {
         assertTrue(cache.geometry(a) == cache.geometry(b));
     }
 
-    @Test void snapshotsDoNotRetainMutableCollections() {
+    @Test
+    @DisplayName("A layout snapshot copies mutable installed-type collections before later caller mutation")
+    void snapshotsDoNotRetainMutableCollections() {
         var installed = new ArrayList<>(TYPES);
         var state = snapshot(TYPES, installed, (t, d) -> Connection.NONE);
         installed.clear();
         assertEquals(9, new LayoutCache().geometry(state).pipes().size());
     }
 
-    @Test void shapeIsLazyAndEmptyStateDoesNotRetainPreviousSolids() {
+    @Test
+    @DisplayName("Collision shape is computed lazily and an empty layout cannot retain solids from an earlier state")
+    void shapeIsLazyAndEmptyStateDoesNotRetainPreviousSolids() {
         var cache = new LayoutCache();
         var full = snapshot(TYPES, TYPES, (t, d) -> d == Direction.EAST ? IMPORT : Connection.NONE);
         var empty = snapshot(TYPES, List.of(), (t, d) -> Connection.NONE);
@@ -105,7 +123,9 @@ class ConduitLayoutCacheTest {
         assertFalse(cache.shape(full).isEmpty());
     }
 
-    @Test void denseShapeIncludesEveryConnectedConduitRun() {
+    @Test
+    @DisplayName("A dense connected layout includes collision for every rendered conduit run and excludes unrelated block space")
+    void denseShapeIncludesEveryConnectedConduitRun() {
         var cache = new LayoutCache();
         var state = snapshot(TYPES, TYPES, (t, d) -> Connection.CONDUIT);
         var geometry = cache.geometry(state);

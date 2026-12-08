@@ -11,7 +11,7 @@ public final class NetworkGraphStandaloneTest {
         assertions=0; identity(); dormant(); cache(); limits(); snapshots(); randomOracle(); settings();
         System.out.println("PASS: 7 suites, "+assertions+" assertions");
     }
-    private static void identity(){
+    static void identity(){
         var g=new NetworkGraph<Integer>(); var oldest=g.add(0,true);g.add(1,true);g.connect(0,1);
         var other=g.add(2,true);g.add(3,true);g.connect(2,3);g.connect(1,2);
         check(g.id(3).equals(oldest),"older equal size wins");check(!g.ids().contains(other),"loser retired");
@@ -22,7 +22,7 @@ public final class NetworkGraphStandaloneTest {
         var id=g.id(2);g.connect(2,4);g.disconnect(2,3);check(g.id(3).equals(id),"cycle edge removal preserves identity");
         g.remove(4);check(!g.contains(4)&&!g.id(2).equals(g.id(3)),"articulation removal splits");
     }
-    private static void dormant(){
+    static void dormant(){
         var g=new NetworkGraph<Integer>();for(int i=0;i<4;i++){g.add(i,true);if(i>0)g.connect(i-1,i);}var id=g.id(0);
         check(g.route(0,3,2048,100).reachable(),"initial path");g.setActive(1,false);
         check(g.id(3).equals(id)&&g.members(id).size()==4,"unload preserves topology and UUID");
@@ -30,7 +30,7 @@ public final class NetworkGraphStandaloneTest {
         check(g.route(0,3,2048,100).reachable(),"reload resumes route");g.setActive(1,false);g.setActive(1,true);g.remove(1);
         check(!g.id(0).equals(g.id(3)),"verified broken route splits");
     }
-    private static void cache(){
+    static void cache(){
         var g=new NetworkGraph<Integer>();for(int i=0;i<4;i++){g.add(i,true);if(i>0)g.connect(i-1,i);}g.add(9,true);
         g.route(0,3,8,100);long searches=g.metrics().searches();g.route(0,2,8,100);
         check(g.metrics().searches()==searches&&g.metrics().cacheHits()==1,"one BFS serves multiple destinations");
@@ -39,13 +39,13 @@ public final class NetworkGraphStandaloneTest {
         g.setActive(2,false);check(!g.route(0,3,8,100).reachable()&&g.metrics().searches()==searches+1,"activity invalidates");
         g.setActive(2,true);check(g.route(0,3,8,100).reachable(),"negative cache invalidates");
     }
-    private static void limits(){
+    static void limits(){
         var g=new NetworkGraph<Integer>();for(int i=0;i<=2050;i++){g.add(i,true);if(i>0)g.connect(i-1,i);}
         check(g.route(0,2048,2048,65536).hops()==2048,"inclusive hop cap");check(!g.route(0,2049,2048,65536).reachable(),"reject over hop cap");
         check(!g.route(0,10,2048,5).reachable(),"visit cap");check(g.route(0,4,2048,5).reachable(),"bounded prefix remains usable");
         check(g.route(0,0,0,1).reachable(),"same conduit supports local endpoints");
     }
-    private static void snapshots(){
+    static void snapshots(){
         var g=new NetworkGraph<Integer>();g.add(0,true);g.add(1,true);g.connect(0,1);var id=g.id(0);
         var restored=NetworkGraph.restore(g.snapshot());check(id.equals(restored.id(1)),"UUID persisted");check(!restored.active(0)&&!restored.route(0,1,4,10).reachable(),"all restored vertices dormant");
         restored.setActive(0,true);restored.setActive(1,true);check(restored.route(0,1,4,10).reachable(),"restored edge works");
@@ -56,7 +56,7 @@ public final class NetworkGraphStandaloneTest {
         var queue=new ArrayDeque<int[]>();queue.add(new int[]{start,0});seen.add(start);
         while(!queue.isEmpty()){var p=queue.remove();if(p[1]>=depth)continue;for(int n:adj.get(p[0]))if((!onlyActive||active.contains(n))&&seen.add(n))queue.add(new int[]{n,p[1]+1});}return seen;
     }
-    private static void randomOracle(){
+    static void randomOracle(){
         var r=new Random(41231);var g=new NetworkGraph<Integer>();var adj=new HashMap<Integer,Set<Integer>>();var active=new HashSet<Integer>();
         for(int step=0;step<2500;step++){
             int a=r.nextInt(35),b=r.nextInt(35);switch(r.nextInt(5)){
@@ -75,7 +75,7 @@ public final class NetworkGraphStandaloneTest {
             int members=g.ids().stream().mapToInt(id->g.members(id).size()).sum();check(members==adj.size(),"unique ownership");
         }
     }
-    private static void settings() throws Exception {
+    static void settings() throws Exception {
         var dir=Files.createTempDirectory("uc-network-test");var file=dir.resolve("settings.properties");
         try{var defaults=NetworkSettings.defaults();var loaded=NetworkSettings.load(file);check(loaded.maxPathHops()==defaults.maxPathHops()&&loaded.maxVisited()==defaults.maxVisited(),"config defaults");Files.writeString(file,"maxPathHops=32\nmaxVisited=100\n");check(NetworkSettings.load(file).maxPathHops()==32,"configured hop cap");Files.writeString(file,"maxPathHops=-1\n");try{NetworkSettings.load(file);throw new AssertionError("invalid config accepted");}catch(IllegalArgumentException expected){assertions++;}}finally{Files.deleteIfExists(file);Files.deleteIfExists(dir);}
     }

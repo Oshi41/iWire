@@ -1,6 +1,7 @@
 plugins {
     id 'multiloader-common'
     id 'net.neoforged.moddev'
+    id 'jacoco'
 }
 
 neoForge {
@@ -29,6 +30,17 @@ dependencies {
 
 test {
     useJUnitPlatform()
+    jacoco {
+        excludes = ['net.minecraft.*']
+    }
+}
+
+tasks.named('jacocoTestReport') {
+    dependsOn test
+    reports {
+        xml.required = true
+        html.required = true
+    }
 }
 
 configurations {

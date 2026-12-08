@@ -7,6 +7,7 @@ import net.minecraft.world.phys.Vec3;
 import o41i.uc.Constants;
 import o41i.uc.api.conduit.ConnectionMode;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.DisplayName;
 
 import java.util.*;
 import java.util.stream.IntStream;
@@ -14,6 +15,7 @@ import java.util.stream.IntStream;
 import static o41i.uc.api.block.ConduitLayout.*;
 import static org.junit.jupiter.api.Assertions.*;
 
+@DisplayName("Conduit connectivity resolution, rendering geometry, selection, and collision")
 class ConduitLayoutTest {
     private static final List<ResourceLocation> TYPES = List.of("ae2", "chemical", "energy",
             "essence", "fluids", "heat", "items", "mana", "rs").stream()
@@ -25,35 +27,45 @@ class ConduitLayoutTest {
     private static final Connection EXPORT = new Connection(Link.MACHINE, ConnectionMode.EXPORT);
     private static final Connection DISABLED = new Connection(Link.MACHINE, ConnectionMode.NONE);
 
-    @Test void unloadedNeighborCannotCreateEvenACachedMachinePort() {
+    @Test
+    @DisplayName("An unloaded neighbor never creates a machine connector, even when cached capability data exists")
+    void unloadedNeighborCannotCreateEvenACachedMachinePort() {
         for (var mode : ConnectionMode.values()) {
             assertEquals(Connection.NONE, resolveConnection(false, null, ENERGY, true, mode));
             assertEquals(Connection.NONE, resolveConnection(false, Set.of(ENERGY), ENERGY, true, mode));
         }
     }
 
-    @Test void matchingConduitTakesPrecedenceOverStaleMachineAvailability() {
+    @Test
+    @DisplayName("A matching adjacent conduit takes precedence over stale machine-capability availability")
+    void matchingConduitTakesPrecedenceOverStaleMachineAvailability() {
         for (var mode : ConnectionMode.values()) {
             assertEquals(Connection.CONDUIT, resolveConnection(true, Set.of(ENERGY), ENERGY, true, mode));
             assertEquals(Connection.CONDUIT, resolveConnection(true, Set.of(ENERGY), ENERGY, false, mode));
         }
     }
 
-    @Test void differentConduitTypeNeverCreatesAFakeMachinePort() {
+    @Test
+    @DisplayName("An adjacent conduit of another type or no matching type never becomes a fake machine port")
+    void differentConduitTypeNeverCreatesAFakeMachinePort() {
         for (var mode : ConnectionMode.values()) {
             assertEquals(Connection.NONE, resolveConnection(true, Set.of(ITEMS), ENERGY, true, mode));
             assertEquals(Connection.NONE, resolveConnection(true, Set.of(), ENERGY, true, mode));
         }
     }
 
-    @Test void machinePortRequiresSynchronizedCapabilityAndKeepsDisabledMode() {
+    @Test
+    @DisplayName("Machine connectors require synchronized capability availability and preserve each configured connection mode")
+    void machinePortRequiresSynchronizedCapabilityAndKeepsDisabledMode() {
         for (var mode : ConnectionMode.values()) {
             assertEquals(Connection.NONE, resolveConnection(true, null, ENERGY, false, mode));
             assertEquals(new Connection(Link.MACHINE, mode), resolveConnection(true, null, ENERGY, true, mode));
         }
     }
 
-    @Test void noPartsMeansNoGeometryOrConnectors() {
+    @Test
+    @DisplayName("A layout with no installed conduit parts has no pipes, connectors, collision shape, or selectable target")
+    void noPartsMeansNoGeometryOrConnectors() {
         var geometry = build(TYPES, List.of(), (type, side) -> IMPORT);
         assertTrue(geometry.pipes().isEmpty());
         assertTrue(geometry.connectors().isEmpty());
@@ -61,14 +73,18 @@ class ConduitLayoutTest {
         assertNull(select(geometry, new Vec3(.5, .5, .5)));
     }
 
-    @Test void isolatedPipesDoNotCreateMachineConnectors() {
+    @Test
+    @DisplayName("Installed but isolated conduits render only their central hubs without machine connectors")
+    void isolatedPipesDoNotCreateMachineConnectors() {
         var geometry = build(TYPES, TYPES, (type, side) -> Connection.NONE);
         assertEquals(TYPES, new ArrayList<>(geometry.pipes().keySet()));
         assertTrue(geometry.connectors().isEmpty());
         geometry.pipes().values().forEach(parts -> assertEquals(1, parts.size()));
     }
 
-    @Test void conduitToConduitRunsStayContinuousWithoutMachineHousing() {
+    @Test
+    @DisplayName("Conduit-to-conduit links render continuous arms on all six faces without machine-port housings")
+    void conduitToConduitRunsStayContinuousWithoutMachineHousing() {
         var geometry = build(TYPES, TYPES, (type, side) -> Connection.CONDUIT);
         assertTrue(geometry.connectors().isEmpty());
         for (var parts : geometry.pipes().values()) {
@@ -80,7 +96,9 @@ class ConduitLayoutTest {
         }
     }
 
-    @Test void disconnectedConduitFaceHasNoArm() {
+    @Test
+    @DisplayName("A disconnected face has no conduit arm while all other connected faces retain theirs")
+    void disconnectedConduitFaceHasNoArm() {
         for (Direction disconnectedSide : Direction.values()) {
             var geometry = build(TYPES, List.of(ITEMS), (type, side) ->
                     side == disconnectedSide ? Connection.NONE : Connection.CONDUIT);
@@ -89,7 +107,9 @@ class ConduitLayoutTest {
         }
     }
 
-    @Test void oneConnectedTypeCreatesExactlyOneConnectorOnEveryPossibleFace() {
+    @Test
+    @DisplayName("A single connected conduit type creates exactly one correctly oriented connector on each possible face")
+    void oneConnectedTypeCreatesExactlyOneConnectorOnEveryPossibleFace() {
         for (Direction side : Direction.values()) {
             var geometry = build(TYPES, List.of(ITEMS), (type, face) -> face == side ? IMPORT : Connection.NONE);
             var connector = connector(geometry, side);
@@ -101,7 +121,9 @@ class ConduitLayoutTest {
         }
     }
 
-    @Test void allTypesOnSameFaceShareOneHousingAndKeepStrictOrder() {
+    @Test
+    @DisplayName("All conduit types connected on one face share one housing and use deterministic type order")
+    void allTypesOnSameFaceShareOneHousingAndKeepStrictOrder() {
         for (Direction side : Direction.values()) {
             var geometry = onFace(TYPES, side, IMPORT);
             var connector = connector(geometry, side);
@@ -110,7 +132,9 @@ class ConduitLayoutTest {
         }
     }
 
-    @Test void allSixtyFourFaceMasksCreateOnlyTheirOwnConnectors() {
+    @Test
+    @DisplayName("Every possible combination of six connected faces creates exactly the expected face-local connectors")
+    void allSixtyFourFaceMasksCreateOnlyTheirOwnConnectors() {
         for (int mask = 0; mask < 64; mask++) {
             final int selected = mask;
             var geometry = build(TYPES, List.of(ENERGY), (type, side) ->
@@ -123,7 +147,9 @@ class ConduitLayoutTest {
         }
     }
 
-    @Test void installationAndRegistryIterationOrderHaveNoEffect() {
+    @Test
+    @DisplayName("Reversing installation and registry iteration order does not change generated geometry")
+    void installationAndRegistryIterationOrderHaveNoEffect() {
         var reversed = new ArrayList<>(TYPES);
         Collections.reverse(reversed);
         var original = build(TYPES, TYPES, (type, side) -> IMPORT);
@@ -131,7 +157,9 @@ class ConduitLayoutTest {
         assertEquals(original, reordered);
     }
 
-    @Test void installedButUnconnectedTypesKeepTheirReservedSizeAndPosition() {
+    @Test
+    @DisplayName("Idle installed types reserve stable lane positions without adding visible machine ports")
+    void installedButUnconnectedTypesKeepTheirReservedSizeAndPosition() {
         for (Direction side : Direction.values()) {
             var alone = onFace(List.of(ENERGY), side, IMPORT);
             var withIdle = build(TYPES, TYPES, (type, face) ->
@@ -145,14 +173,18 @@ class ConduitLayoutTest {
         }
     }
 
-    @Test void optionalBuiltInsKeepTheirReservedSlotsEvenWhenNotRegistered() {
+    @Test
+    @DisplayName("Optional built-in conduit types keep identical reserved geometry whether or not they are registered")
+    void optionalBuiltInsKeepTheirReservedSlotsEvenWhenNotRegistered() {
         var basic = List.of(ENERGY, ITEMS, TYPES.get(4));
         var fullRegistry = build(TYPES, basic, (type, side) -> IMPORT);
         var smallRegistry = build(basic, basic, (type, side) -> IMPORT);
         assertEquals(fullRegistry, smallRegistry);
     }
 
-    @Test void unregisteredBuiltInIsSelectableButHasNoLivePort() {
+    @Test
+    @DisplayName("An installed but unregistered built-in remains selectable while exposing no live machine port")
+    void unregisteredBuiltInIsSelectableButHasNoLivePort() {
         var geometry = build(List.of(ENERGY), List.of(ENERGY, ITEMS), (type, side) -> IMPORT);
         var itemParts = geometry.pipes().get(ITEMS);
         assertEquals(1, itemParts.size());
@@ -161,7 +193,9 @@ class ConduitLayoutTest {
                 .noneMatch(p -> p.type().equals(ITEMS)));
     }
 
-    @Test void missingAddonDoesNotShiftRegisteredLanes() {
+    @Test
+    @DisplayName("A missing add-on conduit keeps its reserved selectable lane without shifting registered conduit geometry")
+    void missingAddonDoesNotShiftRegisteredLanes() {
         var missing = ResourceLocation.fromNamespaceAndPath("absent", "old_pipe");
         var existing = build(TYPES, List.of(ENERGY), (type, side) -> IMPORT);
         var restored = build(TYPES, List.of(ENERGY, missing), (type, side) -> IMPORT);
@@ -171,7 +205,9 @@ class ConduitLayoutTest {
         assertEquals(missing, select(restored, restored.pipes().get(missing).getFirst().getCenter()).type());
     }
 
-    @Test void thirdPartyTypesUseDeterministicRegistryOrderAfterBuiltIns() {
+    @Test
+    @DisplayName("Third-party conduit types follow built-ins in deterministic identifier order regardless of registry iteration")
+    void thirdPartyTypesUseDeterministicRegistryOrderAfterBuiltIns() {
         var first = ResourceLocation.fromNamespaceAndPath("aaa", "pipe");
         var last = ResourceLocation.fromNamespaceAndPath("zzz", "pipe");
         var registered = new ArrayList<>(List.of(last, first));
@@ -186,7 +222,9 @@ class ConduitLayoutTest {
         assertEquals(geometry, build(registered, registered, (type, side) -> IMPORT));
     }
 
-    @Test void importExportAndDisabledModesNeverChangeGeometry() {
+    @Test
+    @DisplayName("Import, export, and disabled modes share identical port geometry while retaining their distinct modes")
+    void importExportAndDisabledModesNeverChangeGeometry() {
         for (Direction side : Direction.values()) {
             var incoming = onFace(TYPES, side, IMPORT);
             for (Connection mode : List.of(EXPORT, DISABLED)) {
@@ -208,7 +246,9 @@ class ConduitLayoutTest {
         }
     }
 
-    @Test void modesAreIndependentForEachTypeAndFace() {
+    @Test
+    @DisplayName("Connection modes are tracked independently for each conduit type on each face")
+    void modesAreIndependentForEachTypeAndFace() {
         var geometry = build(TYPES, List.of(ENERGY, ITEMS), (type, side) -> {
             if (side == Direction.UP) return type.equals(ITEMS) ? IMPORT : EXPORT;
             if (side == Direction.NORTH) return type.equals(ITEMS) ? DISABLED : IMPORT;
@@ -221,7 +261,9 @@ class ConduitLayoutTest {
                 connector(geometry, Direction.NORTH).ports().stream().map(Port::mode).toList());
     }
 
-    @Test void disabledPortRemainsSelectableSoPlayerCanEnableItAgain() {
+    @Test
+    @DisplayName("A disabled machine port remains selectable so its connection can be re-enabled by the player")
+    void disabledPortRemainsSelectableSoPlayerCanEnableItAgain() {
         for (Direction side : Direction.values()) {
             var geometry = onFace(List.of(ENERGY), side, DISABLED);
             var port = connector(geometry, side).ports().getFirst();
@@ -229,7 +271,9 @@ class ConduitLayoutTest {
         }
     }
 
-    @Test void arrowOrientationAgreesWithActualNetworkTransferSemanticsOnAllAxes() {
+    @Test
+    @DisplayName("Import and export arrows point in the transfer direction on every axis while disabled ports have no arrow")
+    void arrowOrientationAgreesWithActualNetworkTransferSemanticsOnAllAxes() {
         for (Direction side : Direction.values()) {
             // Texture points towards decreasing V. Reversing V makes it point
             // towards positive world coordinate rather than negative coordinate.
@@ -241,7 +285,9 @@ class ConduitLayoutTest {
         }
     }
 
-    @Test void oppositeConduitFacesHaveExactlyMatchingTransverseLanes() {
+    @Test
+    @DisplayName("Opposite conduit arms have exactly matching transverse lane bounds for every conduit type")
+    void oppositeConduitFacesHaveExactlyMatchingTransverseLanes() {
         var geometry = build(TYPES, TYPES, (type, side) -> Connection.CONDUIT);
         for (var parts : geometry.pipes().values()) {
             for (Direction side : Direction.values()) {
@@ -256,7 +302,9 @@ class ConduitLayoutTest {
         }
     }
 
-    @Test void portsAreDistributedAcrossTwoDimensionsNotASingleDiagonal() {
+    @Test
+    @DisplayName("Machine ports occupy distinct coordinates across both face-local dimensions instead of one diagonal")
+    void portsAreDistributedAcrossTwoDimensionsNotASingleDiagonal() {
         var geometry = build(TYPES, TYPES, (type, side) -> IMPORT);
         for (var c : geometry.connectors()) {
             var centers = c.ports().stream().map(p -> p.collar().getCenter()).toList();
@@ -271,19 +319,25 @@ class ConduitLayoutTest {
         }
     }
 
-    @Test void allSixConduitRunsFitWithoutVolumeIntersections() {
+    @Test
+    @DisplayName("All six conduit arms for every installed type have valid bounds and no positive-volume intersections")
+    void allSixConduitRunsFitWithoutVolumeIntersections() {
         var geometry = build(TYPES, TYPES, (type, side) -> Connection.CONDUIT);
         assertDisjoint(allBoxes(geometry));
         for (AABB box : allBoxes(geometry)) assertValidBox(box);
     }
 
-    @Test void allSixOrdinaryRunsForEveryTypeFitWithoutVolumeIntersections() {
+    @Test
+    @DisplayName("Every ordinary conduit run remains within the block and does not overlap another rendered volume")
+    void allSixOrdinaryRunsForEveryTypeFitWithoutVolumeIntersections() {
         var geometry = build(TYPES, TYPES, (type, side) -> Connection.CONDUIT);
         assertDisjoint(allBoxes(geometry));
         for (AABB box : allBoxes(geometry)) assertValidBox(box);
     }
 
-    @Test void connectedAndDisconnectedConduitFacesCanCoexist() {
+    @Test
+    @DisplayName("Mixed connected and disconnected conduit faces coexist without invalid or overlapping geometry")
+    void connectedAndDisconnectedConduitFacesCanCoexist() {
         var geometry = build(TYPES, TYPES, (type, side) ->
                 side == Direction.UP || side == Direction.EAST || side == Direction.SOUTH
                         ? Connection.CONDUIT : Connection.NONE);
@@ -292,14 +346,18 @@ class ConduitLayoutTest {
         for (AABB box : allBoxes(geometry)) assertValidBox(box);
     }
 
-    @Test void ordinaryPipeHubSelectionPreservesExistingFallbackBehavior() {
+    @Test
+    @DisplayName("Selecting an ordinary conduit hub preserves the fallback selection of that hub's conduit type")
+    void ordinaryPipeHubSelectionPreservesExistingFallbackBehavior() {
         var geometry = build(TYPES, TYPES, (type, side) -> Connection.CONDUIT);
         for (var e : geometry.pipes().entrySet()) {
             assertEquals(new Selection(e.getKey(), null), select(geometry, e.getValue().getFirst().getCenter()));
         }
     }
 
-    @Test void shapeIncludesAllRenderedSolidGeometryAndNothingOutsideBlock() {
+    @Test
+    @DisplayName("Collision covers every rendered solid part, stays within the block, and excludes unrelated empty space")
+    void shapeIncludesAllRenderedSolidGeometryAndNothingOutsideBlock() {
         var geometry = build(TYPES, List.of(ENERGY, ITEMS), (type, side) ->
                 side == Direction.UP || side == Direction.NORTH ? Connection.CONDUIT : Connection.NONE);
         var shape = shape(geometry);
@@ -311,7 +369,9 @@ class ConduitLayoutTest {
         assertTrue(shapeBoxes.stream().noneMatch(b -> b.contains(new Vec3(.01,.01,.01))));
     }
 
-    @Test void faceLocalCoordinatesTransformCorrectlyOnEverySide() {
+    @Test
+    @DisplayName("Face-local connector coordinates transform to the correct world-space bounds on all six directions")
+    void faceLocalCoordinatesTransformCorrectlyOnEverySide() {
         for (Direction side : Direction.values()) {
             AABB b = faceBox(side, .2, .3, .04, .4, .6, .08);
             assertEquals(positive(side) ? .96 : .04, boundary(b, side), EPS);
@@ -324,7 +384,9 @@ class ConduitLayoutTest {
         }
     }
 
-    @Test void largeAddonRegistriesHavePositiveNonOverlappingLanesOnEachFace() {
+    @Test
+    @DisplayName("Large add-on registries produce positive, bounded, non-overlapping lanes for every conduit face")
+    void largeAddonRegistriesHavePositiveNonOverlappingLanesOnEachFace() {
         for (int count : List.of(1, 7, 23, 55)) {
             var registered = new ArrayList<>(TYPES);
             IntStream.range(0, count).mapToObj(i -> ResourceLocation.fromNamespaceAndPath("addon", "pipe_"+i))
@@ -339,7 +401,9 @@ class ConduitLayoutTest {
         }
     }
 
-    @Test void returnedGeometryCannotBeMutatedByRendererOrConsumers() {
+    @Test
+    @DisplayName("Returned geometry, connector, port, and support collections are immutable to renderers and consumers")
+    void returnedGeometryCannotBeMutatedByRendererOrConsumers() {
         var geometry = onFace(List.of(ENERGY), Direction.NORTH, IMPORT);
         assertThrows(UnsupportedOperationException.class, () -> geometry.pipes().clear());
         assertThrows(UnsupportedOperationException.class, () -> geometry.pipes().get(ENERGY).clear());
