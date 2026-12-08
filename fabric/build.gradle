@@ -12,6 +12,7 @@ dependencies {
     modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
     modCompileOnly 'maven.modrinth:jade:15.1.5+fabric'
     modLocalRuntime 'maven.modrinth:jade:15.1.5+fabric'
+    modImplementation 'maven.modrinth:modmenu:11.0.1'
 }
 
 loom {

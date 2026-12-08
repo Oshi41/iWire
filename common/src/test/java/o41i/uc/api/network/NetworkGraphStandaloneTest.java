@@ -77,6 +77,6 @@ public final class NetworkGraphStandaloneTest {
     }
     private static void settings() throws Exception {
         var dir=Files.createTempDirectory("uc-network-test");var file=dir.resolve("settings.properties");
-        try{check(NetworkSettings.load(file).equals(NetworkSettings.DEFAULT),"config defaults");Files.writeString(file,"maxPathHops=32\nmaxVisited=100\n");check(NetworkSettings.load(file).maxPathHops()==32,"configured hop cap");Files.writeString(file,"maxPathHops=-1\n");try{NetworkSettings.load(file);throw new AssertionError("invalid config accepted");}catch(IllegalArgumentException expected){assertions++;}}finally{Files.deleteIfExists(file);Files.deleteIfExists(dir);}
+        try{var defaults=NetworkSettings.defaults();var loaded=NetworkSettings.load(file);check(loaded.maxPathHops()==defaults.maxPathHops()&&loaded.maxVisited()==defaults.maxVisited(),"config defaults");Files.writeString(file,"maxPathHops=32\nmaxVisited=100\n");check(NetworkSettings.load(file).maxPathHops()==32,"configured hop cap");Files.writeString(file,"maxPathHops=-1\n");try{NetworkSettings.load(file);throw new AssertionError("invalid config accepted");}catch(IllegalArgumentException expected){assertions++;}}finally{Files.deleteIfExists(file);Files.deleteIfExists(dir);}
     }
 }

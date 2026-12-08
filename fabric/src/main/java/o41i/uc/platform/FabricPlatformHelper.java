@@ -17,6 +17,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.Fluid;
 import o41i.uc.api.capability.IStorageCap;
+import o41i.uc.api.network.NetworkSettings;
+import o41i.uc.Constants;
 import o41i.uc.capability.FabricFluidCap;
 import o41i.uc.capability.FabricItemCap;
 import o41i.uc.platform.services.IPlatformHelper;
@@ -24,6 +26,22 @@ import o41i.uc.platform.services.IPlatformHelper;
 import java.util.function.Supplier;
 
 public class FabricPlatformHelper extends IPlatformHelper {
+    private NetworkSettings networkSettings;
+    private java.nio.file.Path networkSettingsFile;
+
+    @Override
+    public NetworkSettings getNetworkSettings() {
+        if(networkSettings!=null)return networkSettings;
+        try {
+            networkSettingsFile=FabricLoader.getInstance().getConfigDir()
+                    .resolve("universal_conduits-network.properties");
+            networkSettings=NetworkSettings.load(networkSettingsFile);
+            return networkSettings;
+        } catch (Exception e) {
+            Constants.LOG.error("Invalid Universal Conduits network configuration; using defaults",e);
+            return NetworkSettings.defaults();
+        }
+    }
     @Override
     public String platform() {
         return "Fabric";

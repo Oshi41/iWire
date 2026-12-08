@@ -7,8 +7,13 @@ import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.event.level.ChunkEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.client.ConfigScreenHandler;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.fml.ModLoadingContext;
+import net.minecraftforge.fml.config.ModConfig;
+import o41i.uc.config.ForgeNetworkConfig;
+import o41i.uc.api.network.NetworkSettingsScreen;
 import o41i.uc.api.block.MultipartConduitBlock;
 import o41i.uc.api.network.NetworkChunkEvents;
 import o41i.uc.platform.Services;
@@ -17,6 +22,11 @@ import o41i.uc.platform.Services;
 public class UniversalConduit {
     public UniversalConduit() {
         CommonClass.init();
+        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON,ForgeNetworkConfig.SPEC,
+                "universal_conduits-network.toml");
+        ModLoadingContext.get().registerExtensionPoint(ConfigScreenHandler.ConfigScreenFactory.class,
+                ()->new ConfigScreenHandler.ConfigScreenFactory(
+                        (minecraft,parent)->new NetworkSettingsScreen(parent,ForgeNetworkConfig.INSTANCE,()->{})));
         IEventBus eventBus = FMLJavaModLoadingContext.get().getModEventBus();
         eventBus.register(Services.PLATFORM);
         MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, this::onBreak);

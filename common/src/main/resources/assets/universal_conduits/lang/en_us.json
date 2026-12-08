@@ -32,5 +32,11 @@
   "conduit_kind.universal_conduits.essence": "Essence Conduit",
   "conduit_kind.universal_conduits.mana": "Mana Conduit",
   "conduit_kind.universal_conduits.ae2": "ME (AE2) Conduit",
-  "conduit_kind.universal_conduits.rs": "Refined Storage Conduit"
+  "conduit_kind.universal_conduits.rs": "Refined Storage Conduit",
+  "config.universal_conduits.network": "Universal Conduits Network",
+  "config.universal_conduits.max_path_hops": "Maximum path hops",
+  "config.universal_conduits.max_visited": "Maximum visited nodes",
+  "config.universal_conduits.stats_flush_ticks": "Statistics save interval",
+  "config.universal_conduits.experimental_enabled": "Experimental transfers: Enabled",
+  "config.universal_conduits.experimental_disabled": "Experimental transfers: Disabled"
 }

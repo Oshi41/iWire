@@ -20,6 +20,8 @@ import net.minecraftforge.registries.RegisterEvent;
 import net.minecraftforge.registries.RegistryObject;
 import o41i.uc.Constants;
 import o41i.uc.api.capability.IStorageCap;
+import o41i.uc.api.network.NetworkSettings;
+import o41i.uc.config.ForgeNetworkConfig;
 import o41i.uc.platform.services.IPlatformHelper;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.loading.FMLLoader;
@@ -40,6 +42,11 @@ import static net.minecraftforge.common.capabilities.ForgeCapabilities.FLUID_HAN
 
 public class ForgePlatformHelper extends IPlatformHelper {
     private final List<Function<RegisterEvent, Boolean>> handlers = new ArrayList<>();
+
+    @Override
+    public NetworkSettings getNetworkSettings() {
+        return ForgeNetworkConfig.INSTANCE;
+    }
 
     @Override
     public String platform() {

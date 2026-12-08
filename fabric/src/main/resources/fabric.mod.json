@@ -18,6 +18,9 @@
     "main": [
       "o41i.uc.UniversalConduit"
     ],
+    "modmenu": [
+      "o41i.uc.config.FabricConfigScreen"
+    ],
     "jade": [
       "o41i.uc.integration.jade.ConduitJadePlugin"
     ]
@@ -33,6 +36,7 @@
     "java": ">=${java_version}"
   },
   "suggests": {
-    "jade": "*"
+    "jade": "*",
+    "modmenu": "*"
   }
 }

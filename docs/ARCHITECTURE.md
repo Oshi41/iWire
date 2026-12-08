@@ -114,7 +114,9 @@ At server tick time, `ConduitNetworkManager` asks `WorldNetworkAccess` for endpo
 4. creates one `IConnection<T>` per returned storage slot;
 5. retains the discovered wrappers only until the next refresh.
 
-Endpoint wrappers are rebuilt periodically and immediately before transfer discovery. Known capabilities are not saved or restored: they are derived live state.
+Endpoint wrappers are rebuilt only for faces marked dirty by block changes, conduit mode changes, chunk reloads, or live topology reconciliation. When the adjacent block or conduit state changes, only the affected conduit's face and the opposite face on its neighbor are rediscovered. Wrappers and endpoint availability are not saved or restored: they are derived live state.
+
+There is no periodic endpoint rescan. This keeps a normal ticking network independent of endpoint refresh intervals and avoids rebuilding every external-capability wrapper. Loader or mod-specific capability invalidation should route a block/conduit change through `blockChanged()` or mark the affected face dirty; the network cannot infer an invisible external handler replacement without a world/block event.
 
 ### Experimental transfer scheduler
 
@@ -217,21 +219,12 @@ Chunk state records include known member keys and network UUIDs. It is a topolog
 
 ## Configuration
 
-At first use, the server creates `config/universal_conduits-network.properties`.
-
-```properties
-maxPathHops=2048
-maxVisited=65536
-endpointRefreshTicks=20
-statsFlushTicks=200
-enableExperimentalTransfers=false
-```
+Forge and NeoForge use native `ModConfigSpec` TOML files registered through their mod containers. Both expose the shared settings screen in the Minecraft mod list. Fabric uses a ModMenu config-screen entry point and stores the same settings in `universal_conduits-network.properties` under Fabric's config directory.
 
 | Setting | Meaning |
 | --- | --- |
 | `maxPathHops` | Maximum conduit-to-conduit route length |
 | `maxVisited` | Maximum graph nodes considered during bounded BFS |
-| `endpointRefreshTicks` | Periodic endpoint rescan interval |
 | `statsFlushTicks` | Interval for marking network statistics SavedData dirty |
 | `enableExperimentalTransfers` | Enables the scheduled transfer implementation |
 

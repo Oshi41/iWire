@@ -14,6 +14,8 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import o41i.uc.api.capability.IStorageCap;
+import o41i.uc.api.network.NetworkSettings;
+import o41i.uc.config.NeoForgeNetworkConfig;
 import o41i.uc.platform.services.IPlatformHelper;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLLoader;
@@ -28,6 +30,11 @@ import java.util.function.Supplier;
 
 public class NeoForgePlatformHelper extends IPlatformHelper {
     private final List<Function<RegisterEvent, Boolean>> handlers = new ArrayList<>();
+
+    @Override
+    public NetworkSettings getNetworkSettings() {
+        return NeoForgeNetworkConfig.INSTANCE;
+    }
 
     @Override
     public String platform() { return "NeoForge"; }

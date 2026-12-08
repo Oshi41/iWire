@@ -12,6 +12,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.Fluid;
 import o41i.uc.api.capability.IStorageCap;
+import o41i.uc.api.network.NetworkSettings;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -31,6 +32,7 @@ public abstract class IPlatformHelper {
     public abstract IStorageCap<Long> getEnergyCap(Level level, BlockPos pos, Direction side);
     public abstract IStorageCap<ItemStack> getItemCap(Level level, BlockPos pos, Direction side);
     public abstract CreativeModeTab.Builder creativeTabBuilder();
+    public abstract NetworkSettings getNetworkSettings();
 
     //endregion
 
