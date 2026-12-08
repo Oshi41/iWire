@@ -33,15 +33,9 @@ For disposable-world legacy transfer testing only, set `enableExperimentalTransf
 
 ## Test evidence and release checklist
 
-Executed using OpenJDK 21.0.12.1:
+The project test suite is maintained as Java/JUnit tests in `common/src/test`. The standalone randomized graph test is Java and can also be run through `scripts/test-network-core.sh`. `scripts/test-item-adapter-contract.sh` remains a minimal shell/Javac adapter contract check.
 
-- `bash scripts/test-network-core.sh`: seven suites, 173,128 assertions, including randomized graph mutation differential checking.
-- `bash scripts/test-item-adapter-contract.sh`: 15 assertions per Forge/NeoForge adapter, 30 total; minimal API doubles.
-- `python3 scripts/test-network-manager-contract.py`: 22 assertions; simulated Minecraft APIs, sided discovery, transfers, unload/reload, split/reconnect, replacement and in-memory NBT round-trip.
-- `python3 scripts/test-fluid-adapter-contract.py`: 13 assertions per loader, 39 total; minimal API doubles.
-- Browser script parsed with `node --check`; not a real Minecraft GUI test.
-
-Total executed Java assertions: 173,219. These are assertions, not separate test cases, and not proof of actual loader compatibility. The adapter/manager scripts need the unchanged repository sources after applying the ZIP. Locally those sources were staged from the pinned GitHub revision.
+The former Python manager and fluid adapter harnesses were removed rather than ported: they generated large sets of API doubles and simulated Minecraft/loader behavior that cannot establish runtime compatibility. Their manager lifecycle and fluid adapter scenarios remain unverified integration-test requirements; do not treat them as passing Java tests.
 
 Required release commands: `./gradlew :common:test :fabric:build :forge:build :neoforge:build`. Then run dedicated server and client/GameTests for each loader on Minecraft 1.21 / Java 21. Record loader version, seed, reproduction steps, profiler traces and outcomes. **Not run here**:
 
