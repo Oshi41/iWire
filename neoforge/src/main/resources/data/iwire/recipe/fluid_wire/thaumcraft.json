@@ -1,0 +1,28 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:item_exists",
+      "item": "thaumcraft:alumentum"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "group": "iwire:fluid_wire",
+  "pattern": [
+    "CCC",
+    "III",
+    "CCC"
+  ],
+  "key": {
+    "C": {
+      "item": "minecraft:copper_ingot"
+    },
+    "I": {
+      "item": "thaumcraft:alumentum"
+    }
+  },
+  "result": {
+    "id": "iwire:fluid_wire",
+    "count": 8
+  }
+}

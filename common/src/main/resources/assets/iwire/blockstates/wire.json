@@ -1,0 +1,5 @@
+{
+  "variants": {
+    "": {"model": "iwire:block/multipart_wire"}
+  }
+}

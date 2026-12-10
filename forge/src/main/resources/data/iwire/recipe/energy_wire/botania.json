@@ -1,0 +1,35 @@
+{
+  "type": "forge:conditional",
+  "recipes": [
+    {
+      "conditions": [
+        {
+          "type": "forge:item_exists",
+          "item": "botania:mana_powder"
+        }
+      ],
+      "recipe": {
+        "type": "minecraft:crafting_shaped",
+        "category": "redstone",
+        "group": "iwire:energy_wire",
+        "pattern": [
+          "CCC",
+          "III",
+          "CCC"
+        ],
+        "key": {
+          "C": {
+            "item": "minecraft:copper_ingot"
+          },
+          "I": {
+            "item": "botania:mana_powder"
+          }
+        },
+        "result": {
+          "id": "iwire:energy_wire",
+          "count": 8
+        }
+      }
+    }
+  ]
+}

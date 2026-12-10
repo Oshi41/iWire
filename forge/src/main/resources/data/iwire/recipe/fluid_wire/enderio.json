@@ -1,0 +1,35 @@
+{
+  "type": "forge:conditional",
+  "recipes": [
+    {
+      "conditions": [
+        {
+          "type": "forge:item_exists",
+          "item": "enderio:wire_binder"
+        }
+      ],
+      "recipe": {
+        "type": "minecraft:crafting_shaped",
+        "category": "redstone",
+        "group": "iwire:fluid_wire",
+        "pattern": [
+          "CCC",
+          "III",
+          "CCC"
+        ],
+        "key": {
+          "C": {
+            "item": "minecraft:copper_ingot"
+          },
+          "I": {
+            "item": "enderio:wire_binder"
+          }
+        },
+        "result": {
+          "id": "iwire:fluid_wire",
+          "count": 8
+        }
+      }
+    }
+  ]
+}
