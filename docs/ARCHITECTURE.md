@@ -1,4 +1,4 @@
-# Universal Conduits Architecture
+# Intelligent Wire Architecture
 
 This document describes the implementation in the current source tree. It is an architectural reference, not a claim that every loader or integration has completed production validation.
 
@@ -6,27 +6,27 @@ This document describes the implementation in the current source tree. It is an 
 
 | Module | Responsibility |
 | --- | --- |
-| `common` | Shared conduit blocks and block entities, lane geometry and rendering, conduit kinds, network graph and manager, storage contracts, Jade integration, mixins, tests |
+| `common` | Shared wire blocks and block entities, lane geometry and rendering, wire kinds, network graph and manager, storage contracts, Jade integration, mixins, tests |
 | `fabric` | Fabric registry implementation, Item and Fluid Transfer API adapters, chunk and break lifecycle hooks |
 | `forge` | Forge registry implementation, Container and Forge capability adapters, chunk and break lifecycle hooks |
 | `neoforge` | NeoForge registry implementation, vanilla Container and NeoForge capability adapters, chunk and break lifecycle hooks |
 | `buildSrc` | Shared Gradle conventions for the multiloader build |
 
-`Api.init()` registers the shared block, block entity, conduit items, conduit-kind registry, network probe, and the development/debug machine. Loader implementations are selected through `IPlatformHelper` and `Services`.
+`Api.init()` registers the shared block, block entity, wire items, wire-kind registry, network probe, and the development/debug machine. Loader implementations are selected through `IPlatformHelper` and `Services`.
 
 Java `ServiceLoader` resources live in each loader module:
 
-- `fabric/src/main/resources/META-INF/services/o41i.uc.platform.services.IPlatformHelper`
-- `forge/src/main/resources/META-INF/services/o41i.uc.platform.services.IPlatformHelper`
-- `neoforge/src/main/resources/META-INF/services/o41i.uc.platform.services.IPlatformHelper`
+- `fabric/src/main/resources/META-INF/services/o41i.iW.platform.services.IPlatformHelper`
+- `forge/src/main/resources/META-INF/services/o41i.iW.platform.services.IPlatformHelper`
+- `neoforge/src/main/resources/META-INF/services/o41i.iW.platform.services.IPlatformHelper`
 
 ## Multipart runtime model
 
-`MultipartConduitBlock` is an invisible multipart-style block backed by `ConduitBlockEntity`.
+`MultipartWireBlock` is an invisible multipart-style block backed by `WireBlockEntity`.
 
-Each `ConduitBlockEntity` owns a type-keyed map of `IConduit` instances. There is at most one lane for a `ResourceLocation` at a block position. `ConduitPart` is the normal server-side implementation and stores:
+Each `WireBlockEntity` owns a type-keyed map of `IWire` instances. There is at most one lane for a `ResourceLocation` at a block position. `WirePart` is the normal server-side implementation and stores:
 
-- the host block entity and conduit kind ID;
+- the host block entity and wire kind ID;
 - connection mode for each of the six directions;
 - disconnected state for each direction;
 - redstone mode, priority, and network assignment;
@@ -36,13 +36,13 @@ The block entity persists lane types and their per-direction state in NBT. It al
 
 ### Placement and removal
 
-`ConduitItem` adds a lane to an existing multipart host. If no host exists, normal block placement creates `MultipartConduitBlock`; `setPlacedBy()` adds the lane to the new host.
+`WireItem` adds a lane to an existing multipart host. If no host exists, normal block placement creates `MultipartWireBlock`; `setPlacedBy()` adds the lane to the new host.
 
 On the server:
 
-- `ConduitBlockEntity.removePart(type)` removes one lane.
+- `WireBlockEntity.removePart(type)` removes one lane.
 - Removing the final lane removes the multipart block.
-- Loader break events call `MultipartConduitBlock.interceptBreak()` so mining may remove only the ray-hit lane.
+- Loader break events call `MultipartWireBlock.interceptBreak()` so mining may remove only the ray-hit lane.
 - Fabric uses `PlayerBlockBreakEvents.BEFORE`; Forge and NeoForge use lowest-priority break events.
 - Vanilla loot/dynamic drops and placement both account for multipart lane items.
 
@@ -50,21 +50,21 @@ The removed lane item is the caller's responsibility. `removePart()` only remove
 
 ### Geometry and rendering
 
-`ConduitLayout` owns lane placement, pipe geometry, ray selection, and neighbor arms.
+`WireLayout` owns lane placement, pipe geometry, ray selection, and neighbor arms.
 
 - Lane centers use a fixed 1.6-pixel pipe diameter.
 - Built-in kinds occupy reserved positions in a nine-by-nine grid.
 - Third-party kinds receive remaining positions in sorted resource-ID order.
 - Up to 81 distinct lane types are supported.
 - Adding or removing lanes does not resize or relocate existing lanes.
-- Arms are generated only for matching, physically connected conduit types.
-- `ConduitLayout.at()` and `ConduitLayout.select()` map ray hits back to a lane.
+- Arms are generated only for matching, physically connected wire types.
+- `WireLayout.at()` and `WireLayout.select()` map ray hits back to a lane.
 
-`ConduitClusterRenderer` asks `ConduitLayout` for the current pipe boxes and textures every render. Built-in lane textures are recognized by kind ID; unknown kinds use a concrete base tinted with the kind color.
+`WireClusterRenderer` asks `WireLayout` for the current pipe boxes and textures every render. Built-in lane textures are recognized by kind ID; unknown kinds use a concrete base tinted with the kind color.
 
-## Conduit kinds
+## Wire kinds
 
-`IConduitKind<T>` defines:
+`IWireKind<T>` defines:
 
 - a display color;
 - loader-neutral storage discovery for a block position and side;
@@ -81,9 +81,9 @@ The built-in kinds are:
 | `energy` | `Long` | Forge and NeoForge adapters exist; Fabric is not implemented |
 | Heat, chemical, essence, mana, AE2, RS | External placeholders | Render/topology nodes only; no external storage adapters |
 
-External kinds are registered when their optional mod is loaded, or when development/debug mode is active. `ExternalConduitKind.createFrom()` returns no storage implementation.
+External kinds are registered when their optional mod is loaded, or when development/debug mode is active. `ExternalWireKind.createFrom()` returns no storage implementation.
 
-The development/debug machine is an optional block registered in development environments or with the `universal_conduits.debug_machine` system property. It supplies a test `IStorageCap` to exercise discovery and scheduled transfer.
+The development/debug machine is an optional block registered in development environments or with the `iwire.debug_machine` system property. It supplies a test `IStorageCap` to exercise discovery and scheduled transfer.
 
 ## Storage and transfer contracts
 
@@ -106,21 +106,21 @@ The generic contract is intended to isolate network logic from loader APIs. It d
 
 ### Endpoint discovery
 
-At server tick time, `ConduitNetworkManager` asks `WorldNetworkAccess` for endpoint connections. Discovery:
+At server tick time, `WireNetworkManager` asks `WorldNetworkAccess` for endpoint connections. Discovery:
 
-1. excludes conduit-host targets;
+1. excludes wire-host targets;
 2. resolves the block's kind adapter;
-3. applies redstone state to the conduit face when configured;
+3. applies redstone state to the wire face when configured;
 4. creates one `IConnection<T>` per returned storage slot;
 5. retains the discovered wrappers only until the next refresh.
 
-Endpoint wrappers are rebuilt only for faces marked dirty by block changes, conduit mode changes, chunk reloads, or live topology reconciliation. When the adjacent block or conduit state changes, only the affected conduit's face and the opposite face on its neighbor are rediscovered. Wrappers and endpoint availability are not saved or restored: they are derived live state.
+Endpoint wrappers are rebuilt only for faces marked dirty by block changes, wire mode changes, chunk reloads, or live topology reconciliation. When the adjacent block or wire state changes, only the affected wire's face and the opposite face on its neighbor are rediscovered. Wrappers and endpoint availability are not saved or restored: they are derived live state.
 
-There is no periodic endpoint rescan. This keeps a normal ticking network independent of endpoint refresh intervals and avoids rebuilding every external-capability wrapper. Loader or mod-specific capability invalidation should route a block/conduit change through `blockChanged()` or mark the affected face dirty; the network cannot infer an invisible external handler replacement without a world/block event.
+There is no periodic endpoint rescan. This keeps a normal ticking network independent of endpoint refresh intervals and avoids rebuilding every external-capability wrapper. Loader or mod-specific capability invalidation should route a block/wire change through `blockChanged()` or mark the affected face dirty; the network cannot infer an invisible external handler replacement without a world/block event.
 
 ### Experimental transfer scheduler
 
-`ConduitTransfer` is a server-side, per-network scheduler enabled only by `enableExperimentalTransfers=true`.
+`WireTransfer` is a server-side, per-network scheduler enabled only by `enableExperimentalTransfers=true`.
 
 The default setting is disabled. When enabled:
 
@@ -128,7 +128,7 @@ The default setting is disabled. When enabled:
 2. sort exports by priority and stable position/side/slot;
 3. simulate extraction and insertion;
 4. extract, insert, and restore only the difference if an insertion accepts less than expected;
-5. record moved units and update per-conduit/per-network metrics.
+5. record moved units and update per-wire/per-network metrics.
 
 The scheduler remains a conservative implementation, not a production transfer guarantee:
 
@@ -138,11 +138,11 @@ The scheduler remains a conservative implementation, not a production transfer g
 - filters, redstone scheduling, and rule engines are not implemented;
 - transfer settings are experimental and should be used only in disposable worlds.
 
-`IConduit.tick()` is a reserved hook. `ConduitPart.tick()` does not perform scheduling; scheduling belongs to `ConduitNetworkManager`.
+`IWire.tick()` is a reserved hook. `WirePart.tick()` does not perform scheduling; scheduling belongs to `WireNetworkManager`.
 
 ## Network lifecycle
 
-`ServerLevelMixin` creates one `ConduitNetworkManager` per `ServerLevel`. `ConduitNetworkManager.tick()` is called at the end of each server-level tick.
+`ServerLevelMixin` creates one `WireNetworkManager` per `ServerLevel`. `WireNetworkManager.tick()` is called at the end of each server-level tick.
 
 `LevelMixin` informs the manager after successful `Level.setBlock()` calls. Block entities and chunk callbacks provide additional notifications.
 
@@ -151,17 +151,17 @@ The scheduler remains a conservative implementation, not a production transfer g
 The manager separates:
 
 - persistent logical topology: a `NetworkGraph<Key>`;
-- live loaded Minecraft nodes: `Map<Key,IConduit>`;
-- live network views: `Map<UUID,ConduitNetwork>`;
+- live loaded Minecraft nodes: `Map<Key,IWire>`;
+- live network views: `Map<UUID,WireNetwork>`;
 - watched chunk positions and loaded/unloaded state.
 
 `Key(pos, type)` identifies one logical lane.
 
-Each tick, `ConduitNetworkManager`:
+Each tick, `WireNetworkManager`:
 
 1. polls watched chunks;
 2. coalesces dirty positions;
-3. reads currently loaded conduit hosts;
+3. reads currently loaded wire hosts;
 4. suspends missing or unloaded vertices;
 5. adds or replaces live parts;
 6. adds/removes same-kind edges in the six directions;
@@ -169,7 +169,7 @@ Each tick, `ConduitNetworkManager`:
 8. refreshes endpoint availability;
 9. runs experimental transfers when enabled.
 
-Conduit kinds remain isolated: only a matching `ResourceLocation` can connect across an edge.
+Wire kinds remain isolated: only a matching `ResourceLocation` can connect across an edge.
 
 ### Graph identity
 
@@ -186,7 +186,7 @@ Conduit kinds remain isolated: only a matching `ResourceLocation` can connect ac
 
 The graph caches bounded BFS route results. Cache entries are invalidated by topology or activity changes.
 
-`ConduitNetworkManager.route()` is used to authorize transfer routing. A route is valid only when all required hops exist in the same loaded, active component and the search budgets are respected.
+`WireNetworkManager.route()` is used to authorize transfer routing. A route is valid only when all required hops exist in the same loaded, active component and the search budgets are respected.
 
 ## Persistence
 
@@ -200,7 +200,7 @@ Per-dimension `NetworkSavedData` stores:
 
 Block entity NBT separately persists installed lanes, side modes, disconnected sides, redstone mode, priority, and transfer-rate display values.
 
-Persistence deliberately does not serialize live `IConduit` objects or capability wrappers. After a chunk or dimension reload:
+Persistence deliberately does not serialize live `IWire` objects or capability wrappers. After a chunk or dimension reload:
 
 1. saved graph vertices become dormant;
 2. chunk/block events mark positions dirty;
@@ -213,30 +213,30 @@ Topology changes mark SavedData dirty immediately. The periodic `statsFlushTicks
 
 `NetworkChunkEvents` is the loader-neutral chunk bridge. Fabric, Forge, and NeoForge call it for server chunk load/unload events and dispatch callbacks to the server thread.
 
-The manager tracks nearby chunks for known conduit positions. It never force-loads chunks. A missing chunk suspends live activity but retains its saved topology membership and edges.
+The manager tracks nearby chunks for known wire positions. It never force-loads chunks. A missing chunk suspends live activity but retains its saved topology membership and edges.
 
 Chunk state records include known member keys and network UUIDs. It is a topology hint; live reconciliation remains authoritative.
 
 ## Configuration
 
-Forge and NeoForge use native `ModConfigSpec` TOML files registered through their mod containers. Both expose the shared settings screen in the Minecraft mod list. Fabric uses a ModMenu config-screen entry point and stores the same settings in `universal_conduits-network.properties` under Fabric's config directory.
+Forge and NeoForge use native `ModConfigSpec` TOML files registered through their mod containers. Both expose the shared settings screen in the Minecraft mod list. Fabric uses a ModMenu config-screen entry point and stores the same settings in `iwire-network.properties` under Fabric's config directory.
 
 | Setting | Meaning |
 | --- | --- |
-| `maxPathHops` | Maximum conduit-to-conduit route length |
+| `maxPathHops` | Maximum wire-to-wire route length |
 | `maxVisited` | Maximum graph nodes considered during bounded BFS |
 | `statsFlushTicks` | Interval for marking network statistics SavedData dirty |
 | `enableExperimentalTransfers` | Enables the scheduled transfer implementation |
 
-Settings are loaded once per `ConduitNetworkManager`, so the level/restart must be reloaded to apply changes.
+Settings are loaded once per `WireNetworkManager`, so the level/restart must be reloaded to apply changes.
 
 ## Diagnostics
 
 `NetworkStats` tracks route calls, cache hits, search counts, visited nodes, elapsed graph and endpoint time, transfer calls/units/time, endpoint scans, topology changes, creation time, and last activity.
 
-`NetworkProbeItem` is a one-stack diagnostic item. Right-click a conduit host to inspect the ray-selected lane; sneak-right-click to inspect all lanes. It reports network membership, slot endpoint count, routing metrics, transfer metrics, timing, and creation/activity timestamps.
+`NetworkProbeItem` is a one-stack diagnostic item. Right-click a wire host to inspect the ray-selected lane; sneak-right-click to inspect all lanes. It reports network membership, slot endpoint count, routing metrics, transfer metrics, timing, and creation/activity timestamps.
 
-Jade integration reports the selected conduit type and abbreviated configured sides plus approximate transfer rate.
+Jade integration reports the selected wire type and abbreviated configured sides plus approximate transfer rate.
 
 ## Thread and mutation boundaries
 
@@ -248,7 +248,7 @@ The graph package has no Minecraft or capability dependencies. Loader lifecycle 
 
 ### Fabric
 
-- Fabric registry builder for the conduit-kind registry
+- Fabric registry builder for the wire-kind registry
 - Fabric Item Transfer API for item storage
 - Fabric Fluid Transfer API for fluid storage
 - no Fabric energy implementation
@@ -256,23 +256,23 @@ The graph package has no Minecraft or capability dependencies. Loader lifecycle 
 
 ### Forge
 
-- custom/mapped conduit-kind registry
+- custom/mapped wire-kind registry
 - vanilla `Container` item discovery
 - Forge item-handler, fluid-handler, and energy capabilities
 - Forge chunk load/unload and break events
 
 ### NeoForge
 
-- `DeferredHolder` conduit-kind registrations
+- `DeferredHolder` wire-kind registrations
 - vanilla `Container` item discovery
 - NeoForge item, fluid, and energy block capabilities
 - NeoForge chunk load/unload and break events
 
 ## Extension guide
 
-### Add a conduit kind
+### Add a wire kind
 
-1. Implement `IConduitKind<T>`.
+1. Implement `IWireKind<T>`.
 2. Add a matching item and model/block texture assets.
 3. Register the kind and item in `Api.init()`.
 4. Implement loader-neutral or loader-specific `IStorageCap<T>` discovery.
@@ -290,4 +290,4 @@ The graph package has no Minecraft or capability dependencies. Loader lifecycle 
 
 ### Add a filter or rule system
 
-The existing `IFilter` and `INbt` packages are extension points only. Persisting a filter instance is not implemented. A future system should store filter/rule state on the conduit or block entity, apply it before extraction/insertion, and validate it against server-authoritative endpoints.
+The existing `IFilter` and `INbt` packages are extension points only. Persisting a filter instance is not implemented. A future system should store filter/rule state on the wire or block entity, apply it before extraction/insertion, and validate it against server-authoritative endpoints.

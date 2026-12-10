@@ -8,21 +8,21 @@
     "${mod_author}"
   ],
   "contact": {
-    "homepage": "https://github.com/Oshi41/universal_conduits",
-    "sources": "https://github.com/Oshi41/universal_conduits"
+    "homepage": "https://github.com/Oshi41/iwire",
+    "sources": "https://github.com/Oshi41/iwire"
   },
   "license": "${license}",
-  "icon": "assets/universal_conduits/textures/item/item_conduit.png",
+  "icon": "assets/iwire/textures/item/item_wire.png",
   "environment": "*",
   "entrypoints": {
     "main": [
-      "o41i.uc.UniversalConduit"
+      "o41i.iW.IntelligentWire"
     ],
     "modmenu": [
-      "o41i.uc.config.FabricConfigScreen"
+      "o41i.iW.config.FabricConfigScreen"
     ],
     "jade": [
-      "o41i.uc.integration.jade.ConduitJadePlugin"
+      "o41i.iW.integration.jade.WireJadePlugin"
     ]
   },
   "mixins": [

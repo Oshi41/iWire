@@ -31,8 +31,8 @@ JAVA
   cat > "$tmp/AdapterContract.java" <<JAVA
 import net.minecraft.world.item.ItemStack;
 import $ns.items.IItemHandler;
-import o41i.uc.api.capability.UniStack;
-import o41i.uc.registry.ForgeItemCap;
+import o41i.iW.api.capability.UniStack;
+import o41i.iW.registry.ForgeItemCap;
 public class AdapterContract {
  static class Handler implements IItemHandler {
   int count,capacity=10; public int getSlots(){return 1;}
@@ -57,6 +57,6 @@ public class AdapterContract {
 }
 JAVA
   mkdir -p "$tmp/classes-$loader"
-  javac --release 21 -d "$tmp/classes-$loader" "$tmp/net/minecraft/world/item/ItemStack.java" "$tmp/$path/items/IItemHandler.java" "$root/common/src/main/java/o41i/uc/api/capability/UniStack.java" "$root/common/src/main/java/o41i/uc/api/capability/IStorageCap.java" "$root/$loader/src/main/java/o41i/uc/registry/ForgeItemCap.java" "$tmp/AdapterContract.java"
+  javac --release 21 -d "$tmp/classes-$loader" "$tmp/net/minecraft/world/item/ItemStack.java" "$tmp/$path/items/IItemHandler.java" "$root/common/src/main/java/o41i/iW/api/capability/UniStack.java" "$root/common/src/main/java/o41i/iW/api/capability/IStorageCap.java" "$root/$loader/src/main/java/o41i/iW/registry/ForgeItemCap.java" "$tmp/AdapterContract.java"
   java -cp "$tmp/classes-$loader" AdapterContract
 done

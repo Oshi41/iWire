@@ -1,4 +1,0 @@
-{
-  "parent": "minecraft:block/block",
-  "textures": {"particle": "universal_conduits:block/item_conduit"}
-}
